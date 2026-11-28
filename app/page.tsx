@@ -1,0 +1,280 @@
+"use client";
+
+import { useState } from "react";
+import { SCENARIOS, ScenarioConfig, TurnState } from "@/lib/scenario";
+import AarModal from "@/components/AarModal";
+import { AarReport } from "@/lib/aar";
+
+interface FeedItem {
+  role: "gm" | "player";
+  clock: string;
+  text: string;
+  messages?: TurnState["stakeholder_messages"];
+}
+
+export default function TabletopEngine() {
+  const [activeScenario, setActiveScenario] = useState<ScenarioConfig | null>(null);
+  const [state, setState] = useState<TurnState | null>(null);
+  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [action, setAction] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [gmNotes, setGmNotes] = useState<string[]>([]);
+  const [aarReport, setAarReport] = useState<AarReport | null>(null);
+  const [grading, setGrading] = useState(false);
+
+  function startScenario(scenario: ScenarioConfig) {
+    setActiveScenario(scenario);
+    setState(scenario.initial_state);
+    setFeed([
+      {
+        role: "gm",
+        clock: scenario.initial_state.simulated_clock,
+        text: scenario.initial_state.gm_narrative,
+        messages: scenario.initial_state.stakeholder_messages,
+      },
+    ]);
+    setAction("");
+    // Inside startScenario(scenario):
+    setGmNotes([scenario.initial_state.hidden_gm_notes]);
+    setAarReport(null);
+  }
+
+  async function generateAar() {
+    if (!activeScenario || !state || grading) return;
+    setGrading(true);
+
+    const res = await fetch("/api/aar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scenario: activeScenario,
+        transcript: feed,
+        gmNotes,
+        finalMetrics: state.metrics,
+      }),
+    });
+
+    const report: AarReport = await res.json();
+    setAarReport(report);
+    setGrading(false);
+  }  
+
+  async function submitAction(e: React.FormEvent) {
+    e.preventDefault();
+    if (!action.trim() || loading || !activeScenario || !state) return;
+
+    setLoading(true);
+    const playerText = action;
+    setAction("");
+
+    const history = feed.map((item) => ({
+      role: item.role === "player" ? "user" : "assistant",
+      content: item.text,
+    }));
+
+    const res = await fetch("/api/turn", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scenario: activeScenario,
+        currentState: state,
+        history,
+        playerAction: playerText,
+      }),
+    });
+
+    const nextState: TurnState = await res.json();
+    setState(nextState);
+    setGmNotes((prev) => [...prev, nextState.hidden_gm_notes]);
+    setFeed((prev) => [
+      ...prev,
+      { role: "player", clock: state.simulated_clock, text: playerText },
+      {
+        role: "gm",
+        clock: nextState.simulated_clock,
+        text: nextState.gm_narrative,
+        messages: nextState.stakeholder_messages,
+      },
+    ]);
+    setLoading(false);
+  }
+
+  // 1. SCENARIO PICKER SCREEN
+  if (!activeScenario || !state) {
+    return (
+      <main className="min-h-screen bg-slate-950 text-slate-100 p-8">
+        <div className="max-w-6xl mx-auto space-y-8">
+          <header className="space-y-2">
+            <h1 className="text-3xl font-bold tracking-tight">AI Governance Tabletop Engine</h1>
+            <p className="text-slate-400 text-sm">
+              Select an incident scenario to step into the Incident Commander seat.
+            </p>
+          </header>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {SCENARIOS.map((scenario) => (
+              <button
+                key={scenario.scenario_id}
+                onClick={() => startScenario(scenario)}
+                className="text-left bg-slate-900 border border-slate-800 hover:border-indigo-500 rounded-xl p-5 flex flex-col justify-between transition-colors group"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-mono text-indigo-400">{scenario.category}</span>
+                    <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                      {scenario.difficulty}
+                    </span>
+                  </div>
+                  <h2 className="font-bold text-base group-hover:text-indigo-300 transition-colors">
+                    {scenario.title}
+                  </h2>
+                  <p className="text-xs text-slate-400 leading-relaxed">{scenario.summary}</p>
+                </div>
+
+                <div className="mt-5 pt-3 border-t border-slate-800 flex flex-wrap gap-1.5">
+                  {scenario.framework_mapping.map((tag) => (
+                    <span
+                      key={tag}
+                      className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  // 2. ACTIVE SIMULATION SCREEN
+  return (
+    <main className="min-h-screen bg-slate-950 text-slate-100 grid grid-cols-1 lg:grid-cols-3 gap-6 p-6">
+      <section className="lg:col-span-2 flex flex-col bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <header className="p-4 border-b border-slate-800 flex justify-between items-center gap-4">
+          <div>
+            <button
+              onClick={() => setActiveScenario(null)}
+              className="text-xs text-indigo-400 hover:text-indigo-300 mb-1 inline-block"
+            >
+              ← Change Scenario
+            </button>
+            <h1 className="font-bold text-lg">{activeScenario.title}</h1>
+            <p className="text-xs text-slate-400">{activeScenario.framework_mapping.join(" • ")}</p>
+          </div>
+          <span className="px-3 py-1 bg-indigo-950 text-indigo-300 border border-indigo-800 rounded-full text-xs font-mono shrink-0">
+            {state.simulated_clock} | {state.current_phase}
+          </span>
+        </header>
+
+        <div className="flex-1 p-4 space-y-4 overflow-y-auto max-h-[65vh]">
+          {feed.map((item, idx) => (
+            <div
+              key={idx}
+              className={`p-4 rounded-lg ${
+                item.role === "player"
+                  ? "bg-indigo-950/50 border border-indigo-800/50 ml-8"
+                  : "bg-slate-800/70 mr-8"
+              }`}
+            >
+              <div className="text-xs font-mono text-slate-400 mb-1">
+                {item.role === "player" ? "YOU (INCIDENT COMMANDER)" : "SIMULATION"} • {item.clock}
+              </div>
+              <p className="text-sm leading-relaxed">{item.text}</p>
+
+              {item.messages?.map((msg, mIdx) => (
+                <div key={mIdx} className="mt-3 p-3 bg-slate-950 border-l-2 border-amber-500 rounded text-sm">
+                  <span className="font-semibold text-amber-400">{msg.sender}: </span>
+                  <span className="text-slate-200">{msg.message}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={submitAction} className="p-4 border-t border-slate-800 flex gap-3">
+          <input
+            type="text"
+            value={action}
+            onChange={(e) => setAction(e.target.value)}
+            placeholder="State your exact technical or governance action..."
+            className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-indigo-500"
+            disabled={loading || state.is_exercise_complete}
+          />
+          <button
+            type="submit"
+            disabled={loading || state.is_exercise_complete}
+            className="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-sm font-semibold"
+          >
+            {loading ? "Simulating..." : "Execute"}
+          </button>
+        </form>
+      </section>
+
+      <aside className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-6">
+        <h2 className="font-bold text-sm uppercase tracking-wider text-slate-400">Live Risk Telemetry</h2>
+
+        {[
+          { label: "Data Exposure Risk", value: state.metrics.data_exposure_risk, color: "bg-rose-500" },
+          { label: "Regulatory Exposure", value: state.metrics.regulatory_exposure, color: "bg-amber-500" },
+          { label: "Executive Trust", value: state.metrics.executive_trust, color: "bg-emerald-500" },
+        ].map((metric) => (
+          <div key={metric.label} className="space-y-1">
+            <div className="flex justify-between text-xs">
+              <span>{metric.label}</span>
+              <span className="font-mono">{metric.value}/100</span>
+            </div>
+            <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                className={`h-full ${metric.color} transition-all duration-500`}
+                style={{ width: `${metric.value}%` }}
+              />
+            </div>
+          </div>
+        ))}
+
+        <div className="pt-4 border-t border-slate-800 flex justify-between text-sm">
+          <span className="text-slate-400">Operational Downtime</span>
+          <span className="font-mono text-amber-400">{state.metrics.operational_downtime_mins} mins</span>
+        </div>
+
+        <div className="pt-4 border-t border-slate-800 space-y-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Stakeholders</h3>
+          <div className="flex flex-wrap gap-2">
+            {activeScenario.stakeholders.map((person) => (
+              <span key={person} className="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-300">
+                {person}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="pt-4 border-t border-slate-800">
+          <button
+            onClick={generateAar}
+            disabled={grading || feed.length < 2}
+            className="w-full py-2.5 px-4 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white transition-colors"
+          >
+            {grading
+              ? "Grading Against NIST..."
+              : state.is_exercise_complete
+              ? "View After-Action Report"
+              : "End & Grade Exercise"}
+          </button>
+        </div>        
+      </aside>
+      {aarReport && (
+        <AarModal
+          report={aarReport}
+          scenarioTitle={activeScenario.title}
+          onClose={() => setAarReport(null)}
+          onChangeScenario={() => {
+            setAarReport(null);
+            setActiveScenario(null);
+          }}
+        />
+      )}      
+    </main>
+  );
+}
