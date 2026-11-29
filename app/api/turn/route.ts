@@ -2,17 +2,24 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { verifyAuthorizedUser } from "@/lib/auth-server";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
 export async function POST(req: Request) {
-  const isAuthorized = await verifyAuthorizedUser(req);
-  if (!isAuthorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  try {
+    const isAuthorized = await verifyAuthorizedUser(req);
+    if (!isAuthorized) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-  const { scenario, currentState, history, playerAction } = await req.json();
+    if (!process.env.OPENAI_API_KEY) {
+      return NextResponse.json(
+        { error: "OPENAI_API_KEY is missing on the server." },
+        { status: 500 }
+      );
+    }
 
-  const systemPrompt = `
+    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const { scenario, currentState, history, playerAction } = await req.json();
+
+    const systemPrompt = `
 You are the Game Master (GM) for a high-stakes AI Cybersecurity & Governance Tabletop Exercise.
 RULES:
 1. Enforce Specificity: Reject vague actions ("I notify Legal") by having stakeholders demand exact details, scope, and authority.
@@ -22,24 +29,29 @@ RULES:
 5. Output ONLY valid JSON matching the exact keys of currentState.
 
 SCENARIO: ${JSON.stringify({
-    title: scenario.title,
-    category: scenario.category,
-    framework_mapping: scenario.framework_mapping,
-    stakeholders: scenario.stakeholders,
-  })}
+      title: scenario.title,
+      category: scenario.category,
+      framework_mapping: scenario.framework_mapping,
+      stakeholders: scenario.stakeholders,
+    })}
 CURRENT STATE: ${JSON.stringify(currentState)}
 `;
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o",
-    response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: systemPrompt },
-      ...history,
-      { role: "user", content: `Incident Commander Action: ${playerAction}` },
-    ],
-  });
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...history,
+        { role: "user", content: `Incident Commander Action: ${playerAction}` },
+      ],
+    });
 
-  const nextState = JSON.parse(response.choices[0].message.content || "{}");
-  return NextResponse.json(nextState);
+    const nextState = JSON.parse(response.choices[0].message.content || "{}");
+    return NextResponse.json(nextState);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown server error";
+    console.error("/api/turn error:", err);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }

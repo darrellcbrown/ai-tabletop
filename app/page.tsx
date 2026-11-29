@@ -85,39 +85,52 @@ export default function TabletopEngine() {
     const playerText = action;
     setAction("");
 
-    const history = feed.map((item) => ({
-      role: item.role === "player" ? "user" : "assistant",
-      content: item.text,
-    }));
+    try {
+      const token = await user?.getIdToken();
+      const history = feed.map((item) => ({
+        role: item.role === "player" ? "user" : "assistant",
+        content: item.text,
+      }));
 
-    const token = await user?.getIdToken();
-    const res = await fetch("/api/turn", {
-      method: "POST",
-      headers: { "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-       },
-      body: JSON.stringify({
-        scenario: activeScenario,
-        currentState: state,
-        history,
-        playerAction: playerText,
-      }),
-    });
+      const res = await fetch("/api/turn", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          scenario: activeScenario,
+          currentState: state,
+          history,
+          playerAction: playerText,
+        }),
+      });
 
-    const nextState: TurnState = await res.json();
-    setState(nextState);
-    setGmNotes((prev) => [...prev, nextState.hidden_gm_notes]);
-    setFeed((prev) => [
-      ...prev,
-      { role: "player", clock: state.simulated_clock, text: playerText },
-      {
-        role: "gm",
-        clock: nextState.simulated_clock,
-        text: nextState.gm_narrative,
-        messages: nextState.stakeholder_messages,
-      },
-    ]);
-    setLoading(false);
+      const data = await res.json();
+      if (!res.ok) {
+        alert(`Error (${res.status}): ${data.error || "Request failed"}`);
+        return;
+      }
+
+      const nextState: TurnState = data;
+      setState(nextState);
+      setGmNotes((prev) => [...prev, nextState.hidden_gm_notes]);
+      setFeed((prev) => [
+        ...prev,
+        { role: "player", clock: state.simulated_clock, text: playerText },
+        {
+          role: "gm",
+          clock: nextState.simulated_clock,
+          text: nextState.gm_narrative,
+          messages: nextState.stakeholder_messages,
+        },
+      ]);
+    } catch (err) {
+      alert("Network error: could not reach /api/turn.");
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   }
 
   if (authLoading) {
