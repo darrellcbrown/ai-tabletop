@@ -141,6 +141,32 @@ export default function TabletopEngine() {
     );
   }
 
+  const allowedEmails = (process.env.NEXT_PUBLIC_ALLOWED_EMAILS || "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+
+  const isAllowed = !!user.email && allowedEmails.includes(user.email.toLowerCase());
+
+  if (!isAllowed) {
+    return (
+      <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+        <div className="bg-slate-900 border border-rose-900/60 rounded-2xl p-8 max-w-sm w-full text-center space-y-4">
+          <h1 className="text-xl font-bold text-rose-400">Access Denied</h1>
+          <p className="text-sm text-slate-400">
+            <span className="font-mono text-slate-200">{user.email}</span> is not authorized to use this tabletop engine.
+          </p>
+          <button
+            onClick={() => signOut(auth)}
+            className="w-full py-2 px-4 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-semibold"
+          >
+            Sign Out
+          </button>
+        </div>
+      </main>
+    );
+  }  
+
 
   // 1. SCENARIO PICKER SCREEN
   if (!activeScenario || !state) {

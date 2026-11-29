@@ -11,7 +11,12 @@ export async function verifyAuthorizedUser(req: Request): Promise<boolean> {
   const token = authHeader.split("Bearer ")[1];
   try {
     const decoded = await admin.auth().verifyIdToken(token);
-    return decoded.email?.toLowerCase() === process.env.ALLOWED_EMAIL?.toLowerCase();
+    const allowed = (process.env.ALLOWED_EMAILS || "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+
+    return !!decoded.email && allowed.includes(decoded.email.toLowerCase());
   } catch {
     return false;
   }
