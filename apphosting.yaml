@@ -38,6 +38,6 @@ env:
   - variable: NEXT_PUBLIC_FIREBASE_APP_ID
     value: 1:617471587167:web:0cc60690e7221b99813cea
   - variable: ALLOWED_EMAILS
-    value: "iamdb247@gmail.com,brylan247@gmail.com"
+    value: "iamdb247@gmail.com,36rylan@gmail.com"
   - variable: NEXT_PUBLIC_ALLOWED_EMAILS
-    value: "iamdb247@gmail.com,brylan247@gmail.com"    
+    value: "iamdb247@gmail.com,36rylan@gmail.com"    
