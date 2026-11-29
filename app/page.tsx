@@ -4,6 +4,9 @@ import { useState } from "react";
 import { SCENARIOS, ScenarioConfig, TurnState } from "@/lib/scenario";
 import AarModal from "@/components/AarModal";
 import { AarReport } from "@/lib/aar";
+import { useEffect } from "react";
+import { onAuthStateChanged, signInWithPopup, signOut, User } from "firebase/auth";
+import { auth, googleProvider } from "@/lib/firebase";
 
 interface FeedItem {
   role: "gm" | "player";
@@ -21,6 +24,16 @@ export default function TabletopEngine() {
   const [gmNotes, setGmNotes] = useState<string[]>([]);
   const [aarReport, setAarReport] = useState<AarReport | null>(null);
   const [grading, setGrading] = useState(false);
+
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    return onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthLoading(false);
+    });
+  }, []);
 
   function startScenario(scenario: ScenarioConfig) {
     setActiveScenario(scenario);
@@ -43,9 +56,14 @@ export default function TabletopEngine() {
     if (!activeScenario || !state || grading) return;
     setGrading(true);
 
+    const token = await user?.getIdToken();
+
     const res = await fetch("/api/aar", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { 
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+       },
       body: JSON.stringify({
         scenario: activeScenario,
         transcript: feed,
@@ -72,9 +90,12 @@ export default function TabletopEngine() {
       content: item.text,
     }));
 
+    const token = await user?.getIdToken();
     const res = await fetch("/api/turn", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+       },
       body: JSON.stringify({
         scenario: activeScenario,
         currentState: state,
@@ -98,6 +119,28 @@ export default function TabletopEngine() {
     ]);
     setLoading(false);
   }
+
+  if (authLoading) {
+    return <main className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center">Loading...</main>;
+  }
+
+  if (!user) {
+    return (
+      <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 max-w-sm w-full text-center space-y-5">
+          <h1 className="text-xl font-bold">AI Governance Tabletop</h1>
+          <p className="text-sm text-slate-400">Sign in with your authorized Google account to continue.</p>
+          <button
+            onClick={() => signInWithPopup(auth, googleProvider)}
+            className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-semibold"
+          >
+            Sign in with Google
+          </button>
+        </div>
+      </main>
+    );
+  }
+
 
   // 1. SCENARIO PICKER SCREEN
   if (!activeScenario || !state) {

@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
+import { verifyAuthorizedUser } from "@/lib/auth-server";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 export async function POST(req: Request) {
+  const isAuthorized = await verifyAuthorizedUser(req);
+  if (!isAuthorized) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { scenario, currentState, history, playerAction } = await req.json();
 
   const systemPrompt = `
