@@ -1,7 +1,11 @@
-import admin from "firebase-admin";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 
-if (!admin.apps.length) {
-  admin.initializeApp();
+function getFirebaseAdminAuth() {
+  if (!getApps().length) {
+    initializeApp();
+  }
+  return getAuth();
 }
 
 export async function verifyAuthorizedUser(req: Request): Promise<boolean> {
@@ -10,7 +14,7 @@ export async function verifyAuthorizedUser(req: Request): Promise<boolean> {
 
   const token = authHeader.split("Bearer ")[1];
   try {
-    const decoded = await admin.auth().verifyIdToken(token);
+    const decoded = await getFirebaseAdminAuth().verifyIdToken(token);
     const allowed = (process.env.ALLOWED_EMAILS || "")
       .split(",")
       .map((e) => e.trim().toLowerCase())
