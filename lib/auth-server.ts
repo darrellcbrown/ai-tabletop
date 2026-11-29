@@ -1,27 +1,53 @@
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
 
-function getFirebaseAdminAuth() {
+function ensureAdminApp() {
   if (!getApps().length) {
     initializeApp();
   }
-  return getAuth();
 }
 
-export async function verifyAuthorizedUser(req: Request): Promise<boolean> {
+export function getAdminFirestore() {
+  ensureAdminApp();
+  return getFirestore();
+}
+
+export interface VerifiedUser {
+  email: string;
+  isAdmin: boolean;
+}
+
+export async function getVerifiedUser(req: Request): Promise<VerifiedUser | null> {
   const authHeader = req.headers.get("authorization");
-  if (!authHeader?.startsWith("Bearer ")) return false;
+  if (!authHeader?.startsWith("Bearer ")) return null;
 
   const token = authHeader.split("Bearer ")[1];
   try {
-    const decoded = await getFirebaseAdminAuth().verifyIdToken(token);
+    ensureAdminApp();
+    const decoded = await getAuth().verifyIdToken(token);
+    const email = decoded.email?.toLowerCase();
+    if (!email) return null;
+
     const allowed = (process.env.ALLOWED_EMAILS || "")
       .split(",")
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean);
 
-    return !!decoded.email && allowed.includes(decoded.email.toLowerCase());
+    if (!allowed.includes(email)) return null;
+
+    const admins = (process.env.ADMIN_EMAILS || "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+
+    return { email, isAdmin: admins.includes(email) };
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function verifyAuthorizedUser(req: Request): Promise<boolean> {
+  const user = await getVerifiedUser(req);
+  return user !== null;
 }

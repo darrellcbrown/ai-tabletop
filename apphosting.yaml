@@ -40,4 +40,6 @@ env:
   - variable: ALLOWED_EMAILS
     value: "iamdb247@gmail.com,36rylan@gmail.com"
   - variable: NEXT_PUBLIC_ALLOWED_EMAILS
-    value: "iamdb247@gmail.com,36rylan@gmail.com"    
+    value: "iamdb247@gmail.com,36rylan@gmail.com"
+  - variable: ADMIN_EMAILS
+    value: "iamdb247@gmail.com"    
