@@ -35,6 +35,9 @@ export async function GET(req: Request) {
         scores: data.scores ?? { govern: 0, map: 0, measure: 0, manage: 0 },
         finalTelemetry: data.finalTelemetry ?? {},
         turnCount: data.turnCount ?? 0,
+        aar: data.aar ?? null,
+        transcript: Array.isArray(data.transcript) ? data.transcript : [],
+        gmNotes: Array.isArray(data.gmNotes) ? data.gmNotes : [],
       };
     });
 
