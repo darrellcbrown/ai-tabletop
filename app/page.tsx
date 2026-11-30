@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { onAuthStateChanged, signInWithPopup, signOut, User } from "firebase/auth";
+import { auth, googleProvider } from "@/lib/firebase";
 import { SCENARIOS, ScenarioConfig, TurnState } from "@/lib/scenario";
 import AarModal from "@/components/AarModal";
 import { AarReport } from "@/lib/aar";
-import { useEffect } from "react";
-import { onAuthStateChanged, signInWithPopup, signOut, User } from "firebase/auth";
-import { auth, googleProvider } from "@/lib/firebase";
-import Link from "next/link";
 
 interface FeedItem {
   role: "gm" | "player";
@@ -48,7 +47,6 @@ export default function TabletopEngine() {
       },
     ]);
     setAction("");
-    // Inside startScenario(scenario):
     setGmNotes([scenario.initial_state.hidden_gm_notes]);
     setAarReport(null);
   }
@@ -57,26 +55,32 @@ export default function TabletopEngine() {
     if (!activeScenario || !state || grading) return;
     setGrading(true);
 
-    const token = await user?.getIdToken();
+    try {
+      const token = await user?.getIdToken();
 
-    const res = await fetch("/api/aar", {
-      method: "POST",
-      headers: { 
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-       },
-      body: JSON.stringify({
-        scenario: activeScenario,
-        transcript: feed,
-        gmNotes,
-        finalMetrics: state.metrics,
-      }),
-    });
+      const res = await fetch("/api/aar", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          scenario: activeScenario,
+          transcript: feed,
+          gmNotes,
+          finalMetrics: state.metrics,
+        }),
+      });
 
-    const report: AarReport = await res.json();
-    setAarReport(report);
-    setGrading(false);
-  }  
+      const report: AarReport = await res.json();
+      setAarReport(report);
+    } catch (err) {
+      alert("Network error: could not reach /api/aar.");
+      console.error(err);
+    } finally {
+      setGrading(false);
+    }
+  }
 
   async function submitAction(e: React.FormEvent) {
     e.preventDefault();
@@ -135,7 +139,11 @@ export default function TabletopEngine() {
   }
 
   if (authLoading) {
-    return <main className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center">Loading...</main>;
+    return (
+      <main className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center">
+        Loading...
+      </main>
+    );
   }
 
   if (!user) {
@@ -143,7 +151,9 @@ export default function TabletopEngine() {
       <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 max-w-sm w-full text-center space-y-5">
           <h1 className="text-xl font-bold">AI Governance Tabletop</h1>
-          <p className="text-sm text-slate-400">Sign in with your authorized Google account to continue.</p>
+          <p className="text-sm text-slate-400">
+            Sign in with your authorized Google account to continue.
+          </p>
           <button
             onClick={() => signInWithPopup(auth, googleProvider)}
             className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-semibold"
@@ -156,15 +166,17 @@ export default function TabletopEngine() {
   }
 
   const allowedEmails = (process.env.NEXT_PUBLIC_ALLOWED_EMAILS || "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
 
   const isAllowed = !!user.email && allowedEmails.includes(user.email.toLowerCase());
+
   const adminEmails = (process.env.NEXT_PUBLIC_ADMIN_EMAILS || "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
+
   const isAdmin = !!user.email && adminEmails.includes(user.email.toLowerCase());
 
   if (!isAllowed) {
@@ -181,30 +193,39 @@ export default function TabletopEngine() {
           >
             Sign Out
           </button>
-          {isAdmin && (
-            <Link
-              href="/admin"
-              className="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 rounded-lg text-xs font-semibold transition"
-            >
-              Admin Analytics
-            </Link>
-          )}
         </div>
       </main>
     );
-  }  
-
+  }
 
   // 1. SCENARIO PICKER SCREEN
   if (!activeScenario || !state) {
     return (
       <main className="min-h-screen bg-slate-950 text-slate-100 p-8">
         <div className="max-w-6xl mx-auto space-y-8">
-          <header className="space-y-2">
-            <h1 className="text-3xl font-bold tracking-tight">AI Governance Tabletop Engine</h1>
-            <p className="text-slate-400 text-sm">
-              Select an incident scenario to step into the Incident Commander seat.
-            </p>
+          <header className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-2">
+              <h1 className="text-3xl font-bold tracking-tight">AI Governance Tabletop Engine</h1>
+              <p className="text-slate-400 text-sm">
+                Select an incident scenario to step into the Incident Commander seat.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  className="px-3.5 py-2 bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 rounded-lg text-xs font-semibold transition"
+                >
+                  Admin Analytics
+                </Link>
+              )}
+              <button
+                onClick={() => signOut(auth)}
+                className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold transition"
+              >
+                Sign Out
+              </button>
+            </div>
           </header>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -260,9 +281,19 @@ export default function TabletopEngine() {
             <h1 className="font-bold text-lg">{activeScenario.title}</h1>
             <p className="text-xs text-slate-400">{activeScenario.framework_mapping.join(" • ")}</p>
           </div>
-          <span className="px-3 py-1 bg-indigo-950 text-indigo-300 border border-indigo-800 rounded-full text-xs font-mono shrink-0">
-            {state.simulated_clock} | {state.current_phase}
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="px-3 py-1 bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 rounded-lg text-xs font-semibold transition"
+              >
+                Admin
+              </Link>
+            )}
+            <span className="px-3 py-1 bg-indigo-950 text-indigo-300 border border-indigo-800 rounded-full text-xs font-mono">
+              {state.simulated_clock} | {state.current_phase}
+            </span>
+          </div>
         </header>
 
         <div className="flex-1 p-4 space-y-4 overflow-y-auto max-h-[65vh]">
@@ -281,7 +312,10 @@ export default function TabletopEngine() {
               <p className="text-sm leading-relaxed">{item.text}</p>
 
               {item.messages?.map((msg, mIdx) => (
-                <div key={mIdx} className="mt-3 p-3 bg-slate-950 border-l-2 border-amber-500 rounded text-sm">
+                <div
+                  key={mIdx}
+                  className="mt-3 p-3 bg-slate-950 border-l-2 border-amber-500 rounded text-sm"
+                >
                   <span className="font-semibold text-amber-400">{msg.sender}: </span>
                   <span className="text-slate-200">{msg.message}</span>
                 </div>
@@ -310,7 +344,9 @@ export default function TabletopEngine() {
       </section>
 
       <aside className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-6">
-        <h2 className="font-bold text-sm uppercase tracking-wider text-slate-400">Live Risk Telemetry</h2>
+        <h2 className="font-bold text-sm uppercase tracking-wider text-slate-400">
+          Live Risk Telemetry
+        </h2>
 
         {[
           { label: "Data Exposure Risk", value: state.metrics.data_exposure_risk, color: "bg-rose-500" },
@@ -333,11 +369,15 @@ export default function TabletopEngine() {
 
         <div className="pt-4 border-t border-slate-800 flex justify-between text-sm">
           <span className="text-slate-400">Operational Downtime</span>
-          <span className="font-mono text-amber-400">{state.metrics.operational_downtime_mins} mins</span>
+          <span className="font-mono text-amber-400">
+            {state.metrics.operational_downtime_mins} mins
+          </span>
         </div>
 
         <div className="pt-4 border-t border-slate-800 space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Stakeholders</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Active Stakeholders
+          </h3>
           <div className="flex flex-wrap gap-2">
             {activeScenario.stakeholders.map((person) => (
               <span key={person} className="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-300">
@@ -346,6 +386,7 @@ export default function TabletopEngine() {
             ))}
           </div>
         </div>
+
         <div className="pt-4 border-t border-slate-800">
           <button
             onClick={generateAar}
@@ -358,8 +399,9 @@ export default function TabletopEngine() {
               ? "View After-Action Report"
               : "End & Grade Exercise"}
           </button>
-        </div>        
+        </div>
       </aside>
+
       {aarReport && (
         <AarModal
           report={aarReport}
@@ -370,7 +412,7 @@ export default function TabletopEngine() {
             setActiveScenario(null);
           }}
         />
-      )}      
+      )}
     </main>
   );
 }
