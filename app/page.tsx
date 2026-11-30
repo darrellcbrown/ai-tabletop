@@ -24,6 +24,7 @@ interface MyRunRecord {
   totalScore: number;
   scores: { govern: number; map: number; measure: number; manage: number };
   turnCount: number;
+  aar: AarReport | null;
 }
 
 export default function TabletopEngine() {
@@ -34,6 +35,7 @@ export default function TabletopEngine() {
   const [loading, setLoading] = useState(false);
   const [gmNotes, setGmNotes] = useState<string[]>([]);
   const [aarReport, setAarReport] = useState<AarReport | null>(null);
+  const [historyAar, setHistoryAar] = useState<{ report: AarReport; title: string } | null>(null);
   const [grading, setGrading] = useState(false);
   const [guideScenario, setGuideScenario] = useState<ScenarioConfig | null>(null);
 
@@ -87,6 +89,7 @@ export default function TabletopEngine() {
 
   function startScenario(scenario: ScenarioConfig) {
     setGuideScenario(null);
+    setHistoryAar(null);
     setActiveScenario(scenario);
     setState(scenario.initial_state);
     setFeed([
@@ -440,10 +443,15 @@ export default function TabletopEngine() {
 
           {/* Personal Score History */}
           <section className="space-y-3 pt-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
-                My Recent Completed Runs
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
+                  My Recent Completed Runs
+                </h2>
+                <span className="text-xs text-slate-500">
+                  Click any row to review your NIST AAR
+                </span>
+              </div>
               <span className="text-xs text-slate-500 font-mono">{user.email}</span>
             </div>
 
@@ -473,11 +481,27 @@ export default function TabletopEngine() {
                     </tr>
                   ) : (
                     myRuns.map((run) => (
-                      <tr key={run.id} className="hover:bg-slate-800/40">
+                      <tr
+                        key={run.id}
+                        onClick={() => {
+                          if (run.aar) {
+                            setHistoryAar({ report: run.aar, title: run.scenarioTitle });
+                          }
+                        }}
+                        className={
+                          run.aar
+                            ? "hover:bg-slate-800/60 cursor-pointer transition-colors"
+                            : "hover:bg-slate-800/30"
+                        }
+                      >
                         <td className="p-3 whitespace-nowrap text-slate-400 text-xs">
                           {run.completedAt ? new Date(run.completedAt).toLocaleDateString() : "—"}
                         </td>
-                        <td className="p-3 font-medium text-slate-200">{run.scenarioTitle}</td>
+                        <td className="p-3 font-medium">
+                          <span className={run.aar ? "text-indigo-300 hover:underline" : "text-slate-200"}>
+                            {run.scenarioTitle}
+                          </span>
+                        </td>
                         <td className="p-3 font-mono font-bold">
                           <span className={run.totalScore >= 9 ? "text-emerald-400" : "text-amber-400"}>
                             {run.totalScore}/12
@@ -495,6 +519,15 @@ export default function TabletopEngine() {
             </div>
           </section>
         </div>
+
+        {historyAar && (
+          <AarModal
+            report={historyAar.report}
+            scenarioTitle={historyAar.title}
+            onClose={() => setHistoryAar(null)}
+            onChangeScenario={() => setHistoryAar(null)}
+          />
+        )}
 
         {preBriefDrawer}
       </main>

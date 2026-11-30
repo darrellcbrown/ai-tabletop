@@ -27,6 +27,7 @@ export async function GET(req: Request) {
           totalScore: data.totalScore ?? 0,
           scores: data.scores ?? { govern: 0, map: 0, measure: 0, manage: 0 },
           turnCount: data.turnCount ?? 0,
+          aar: data.aar ?? null,
         };
       })
       .sort((a, b) => {
