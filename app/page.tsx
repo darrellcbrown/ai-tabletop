@@ -5,6 +5,7 @@ import Link from "next/link";
 import { onAuthStateChanged, signInWithPopup, signOut, User } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
 import { SCENARIOS, ScenarioConfig, TurnState } from "@/lib/scenario";
+import { SCENARIO_GUIDES } from "@/lib/scenario-guides";
 import AarModal from "@/components/AarModal";
 import { AarReport } from "@/lib/aar";
 
@@ -24,6 +25,7 @@ export default function TabletopEngine() {
   const [gmNotes, setGmNotes] = useState<string[]>([]);
   const [aarReport, setAarReport] = useState<AarReport | null>(null);
   const [grading, setGrading] = useState(false);
+  const [guideScenario, setGuideScenario] = useState<ScenarioConfig | null>(null);
 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -36,6 +38,7 @@ export default function TabletopEngine() {
   }, []);
 
   function startScenario(scenario: ScenarioConfig) {
+    setGuideScenario(null);
     setActiveScenario(scenario);
     setState(scenario.initial_state);
     setFeed([
@@ -73,6 +76,10 @@ export default function TabletopEngine() {
       });
 
       const report: AarReport = await res.json();
+      if (!res.ok) {
+        alert("Failed to generate AAR. Please try again.");
+        return;
+      }
       setAarReport(report);
     } catch (err) {
       alert("Network error: could not reach /api/aar.");
@@ -198,6 +205,93 @@ export default function TabletopEngine() {
     );
   }
 
+  const activeGuide = guideScenario ? SCENARIO_GUIDES[guideScenario.scenario_id] : null;
+
+  const preBriefDrawer = guideScenario && activeGuide && (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs">
+      <div className="w-full max-w-lg bg-slate-900 border-l border-slate-800 h-full flex flex-col shadow-2xl">
+        <header className="p-5 border-b border-slate-800 flex items-start justify-between gap-4">
+          <div>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-indigo-400">
+              Pre-Brief &amp; NIST Focus Guide
+            </span>
+            <h2 className="text-lg font-bold text-slate-100 mt-0.5">{guideScenario.title}</h2>
+            <p className="text-xs text-slate-400 mt-1">
+              {guideScenario.framework_mapping.join(" • ")}
+            </p>
+          </div>
+          <button
+            onClick={() => setGuideScenario(null)}
+            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300"
+          >
+            Close
+          </button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 text-sm">
+          <section className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-400">
+              Core Governance Challenge
+            </h3>
+            <p className="text-slate-300 text-xs leading-relaxed">{activeGuide.coreChallenge}</p>
+          </section>
+
+          <section className="p-4 rounded-xl bg-emerald-950/30 border border-emerald-900/50 space-y-1.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              Target End-State (Baseline Posture)
+            </h3>
+            <p className="text-slate-200 text-xs leading-relaxed">{activeGuide.targetEndState}</p>
+          </section>
+
+          <section className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              NIST Focus Areas
+            </h3>
+            {activeGuide.focusAreas.map((item) => (
+              <div
+                key={item.domain}
+                className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1"
+              >
+                <div className="text-xs font-mono font-bold text-indigo-300">{item.domain}</div>
+                <p className="text-xs text-slate-300 leading-relaxed">{item.guidance}</p>
+              </div>
+            ))}
+          </section>
+
+          <section className="space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
+              Common Traps to Avoid
+            </h3>
+            <ul className="list-disc list-inside space-y-1.5 text-xs text-slate-300 bg-slate-950 p-4 rounded-xl border border-slate-800">
+              {activeGuide.commonTraps.map((trap, idx) => (
+                <li key={idx} className="leading-relaxed">
+                  {trap}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <footer className="p-4 border-t border-slate-800 bg-slate-950 flex justify-end gap-3">
+          <button
+            onClick={() => setGuideScenario(null)}
+            className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200"
+          >
+            Close
+          </button>
+          {!activeScenario && (
+            <button
+              onClick={() => startScenario(guideScenario)}
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white"
+            >
+              Launch Scenario →
+            </button>
+          )}
+        </footer>
+      </div>
+    </div>
+  );
+
   // 1. SCENARIO PICKER SCREEN
   if (!activeScenario || !state) {
     return (
@@ -207,7 +301,8 @@ export default function TabletopEngine() {
             <div className="space-y-2">
               <h1 className="text-3xl font-bold tracking-tight">AI Governance Tabletop Engine</h1>
               <p className="text-slate-400 text-sm">
-                Select an incident scenario to step into the Incident Commander seat.
+                Select an incident scenario to step into the Incident Commander seat, or review its
+                Pre-Brief Guide first.
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -230,10 +325,9 @@ export default function TabletopEngine() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {SCENARIOS.map((scenario) => (
-              <button
+              <div
                 key={scenario.scenario_id}
-                onClick={() => startScenario(scenario)}
-                className="text-left bg-slate-900 border border-slate-800 hover:border-indigo-500 rounded-xl p-5 flex flex-col justify-between transition-colors group"
+                className="bg-slate-900 border border-slate-800 hover:border-indigo-500/70 rounded-xl p-5 flex flex-col justify-between transition-colors"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-xs">
@@ -242,26 +336,43 @@ export default function TabletopEngine() {
                       {scenario.difficulty}
                     </span>
                   </div>
-                  <h2 className="font-bold text-base group-hover:text-indigo-300 transition-colors">
-                    {scenario.title}
-                  </h2>
+                  <h2 className="font-bold text-base text-slate-100">{scenario.title}</h2>
                   <p className="text-xs text-slate-400 leading-relaxed">{scenario.summary}</p>
                 </div>
 
-                <div className="mt-5 pt-3 border-t border-slate-800 flex flex-wrap gap-1.5">
-                  {scenario.framework_mapping.map((tag) => (
-                    <span
-                      key={tag}
-                      className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800"
+                <div className="mt-5 space-y-3">
+                  <div className="pt-3 border-t border-slate-800 flex flex-wrap gap-1.5">
+                    {scenario.framework_mapping.map((tag) => (
+                      <span
+                        key={tag}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      onClick={() => setGuideScenario(scenario)}
+                      className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
                     >
-                      {tag}
-                    </span>
-                  ))}
+                      Pre-Brief Guide
+                    </button>
+                    <button
+                      onClick={() => startScenario(scenario)}
+                      className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+                    >
+                      Start Scenario
+                    </button>
+                  </div>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         </div>
+
+        {preBriefDrawer}
       </main>
     );
   }
@@ -282,6 +393,12 @@ export default function TabletopEngine() {
             <p className="text-xs text-slate-400">{activeScenario.framework_mapping.join(" • ")}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => setGuideScenario(activeScenario)}
+              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-xs font-semibold transition"
+            >
+              Focus Guide
+            </button>
             {isAdmin && (
               <Link
                 href="/admin"
@@ -413,6 +530,8 @@ export default function TabletopEngine() {
           }}
         />
       )}
+
+      {preBriefDrawer}
     </main>
   );
 }
