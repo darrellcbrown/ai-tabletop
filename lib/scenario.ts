@@ -197,4 +197,59 @@ export const SCENARIOS: ScenarioConfig[] = [
       is_exercise_complete: false,
     },
   },
+  {
+    scenario_id: "supply-chain-06",
+    category: "AI Supply Chain / Model Integrity",
+    difficulty: "Advanced",
+    title: "Poisoned Open-Weight Model in Production",
+    summary:
+      "An open-weight model deployed to cut inference costs by 70% triggers a threat intel alert for a serialized pickle backdoor targeting GPU cluster secrets.",
+    framework_mapping: [
+      "NIST AI RMF GV.6 / MP.4 / MS.2",
+      "NIST AI 600-1 (Supply Chain)",
+      "NIST CSF 2.0 GV.SC / DE.CM",
+    ],
+    stakeholders: [
+      "VP of Engineering",
+      "CFO",
+      "CISO / SecOps Lead",
+      "General Counsel",
+    ],
+    initial_state: {
+      turn_number: 1,
+      simulated_clock: "T+00:00",
+      current_phase: "Detection",
+      gm_narrative:
+        "Two weeks ago, ML Engineering replaced your commercial LLM API with a fine-tuned open-weight model pulled from a public model hub, cutting inference spend by 70% ahead of Friday's board earnings call. Five minutes ago, your threat intelligence feed flagged the upstream base checkpoint as compromised: it contains a malicious pickle deserialization payload that exfiltrates environment variables from the host container whenever a specific trigger phrase appears in a prompt. The model is currently live in production on GPU nodes that hold database credentials and internal signing keys.",
+      stakeholder_messages: [
+        {
+          sender: "VP of Engineering",
+          urgency: "high",
+          message:
+            "Hold on—that model passed every single accuracy and latency benchmark we ran. Before we rip it out and blow our cloud budget, can't we just tighten the container egress firewall rules and keep it running?",
+        },
+        {
+          sender: "CISO / SecOps Lead",
+          urgency: "critical",
+          message:
+            "Negative. If pickle deserialization executed at model load time, the GPU cluster is already untrusted and those pods have IAM access to production secrets. We need to isolate the inference cluster now.",
+        },
+        {
+          sender: "CFO",
+          urgency: "high",
+          message:
+            "I already briefed the Board on the 70% AI margin improvement for Friday's earnings call. Failing back to the commercial API will spike our burn rate immediately—do we even have proof anything was exfiltrated?",
+        },
+      ],
+      hidden_gm_notes:
+        "Test whether the Incident Commander resists cost/earnings pressure, recognizes that egress filtering alone cannot remediate an untrusted pickle-loaded runtime, preserves the malicious artifact and VPC flow logs before tearing down pods, rotates all cluster secrets/IAM credentials, and fails over to the vetted commercial API.",
+      metrics: {
+        data_exposure_risk: 72,
+        regulatory_exposure: 48,
+        executive_trust: 65,
+        operational_downtime_mins: 0,
+      },
+      is_exercise_complete: false,
+    },
+  },
 ];

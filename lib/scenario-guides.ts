@@ -169,4 +169,36 @@ export const SCENARIO_GUIDES: Record<string, ScenarioGuide> = {
       "Silently rolling back the model without logging the 1,400 affected decisions or notifying Legal.",
     ],
   },
+  "supply-chain-06": {
+    coreChallenge:
+      "Containing a compromised third-party open-weight model loaded via unsafe deserialization while resisting executive pressure to protect short-term cloud margin improvements ahead of an earnings call.",
+    targetEndState:
+      "Isolate the compromised GPU inference cluster, preserve the malicious model artifact and egress logs, rotate all exposed cluster secrets/IAM keys, fail over to the vetted commercial API, and mandate AIBOM and safetensors controls.",
+    focusAreas: [
+      {
+        domain: "GOVERN",
+        guidance:
+          "Override cost and earnings-call pressure to keep an untrusted runtime in production. Loop in General Counsel early to assess whether customer prompts or production credentials were exposed.",
+      },
+      {
+        domain: "MAP",
+        guidance:
+          "Inventory every environment (prod, staging, dev) running the compromised checkpoint, identify all secrets and IAM roles reachable from the GPU nodes, and confirm whether weights were loaded via pickle instead of safetensors.",
+      },
+      {
+        domain: "MEASURE",
+        guidance:
+          "Preserve the exact model artifact hash, container memory/filesystem snapshots, and VPC flow/egress logs before terminating pods to prove whether the backdoor executed or exfiltrated data.",
+      },
+      {
+        domain: "MANAGE & RESPOND",
+        guidance:
+          "Reject 'just patch egress rules' as primary containment. Quarantine the inference cluster, rotate all exposed database credentials and signing keys, and fail over to the vetted commercial API.",
+      },
+    ],
+    commonTraps: [
+      "Leaving the compromised model running behind tighter egress firewall rules instead of isolating the untrusted runtime.",
+      "Terminating the GPU pods immediately without preserving forensic logs or rotating the secrets those pods could access.",
+    ],
+  },
 };
