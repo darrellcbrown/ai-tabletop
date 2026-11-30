@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { onAuthStateChanged, signInWithPopup, signOut, User } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
@@ -16,6 +16,16 @@ interface FeedItem {
   messages?: TurnState["stakeholder_messages"];
 }
 
+interface MyRunRecord {
+  id: string;
+  scenarioId: string;
+  scenarioTitle: string;
+  completedAt: string | null;
+  totalScore: number;
+  scores: { govern: number; map: number; measure: number; manage: number };
+  turnCount: number;
+}
+
 export default function TabletopEngine() {
   const [activeScenario, setActiveScenario] = useState<ScenarioConfig | null>(null);
   const [state, setState] = useState<TurnState | null>(null);
@@ -29,6 +39,8 @@ export default function TabletopEngine() {
 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [myRuns, setMyRuns] = useState<MyRunRecord[]>([]);
+  const [runsLoading, setRunsLoading] = useState(false);
 
   useEffect(() => {
     return onAuthStateChanged(auth, (currentUser) => {
@@ -36,6 +48,42 @@ export default function TabletopEngine() {
       setAuthLoading(false);
     });
   }, []);
+
+  const fetchMyRuns = useCallback(async (currentUser: User) => {
+    setRunsLoading(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch("/api/my-runs", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMyRuns(data.runs || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch personal runs:", err);
+    } finally {
+      setRunsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      fetchMyRuns(user);
+    } else {
+      setMyRuns([]);
+    }
+  }, [user, fetchMyRuns]);
+
+  const bestScoreByScenario = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const run of myRuns) {
+      if (map[run.scenarioId] === undefined || run.totalScore > map[run.scenarioId]) {
+        map[run.scenarioId] = run.totalScore;
+      }
+    }
+    return map;
+  }, [myRuns]);
 
   function startScenario(scenario: ScenarioConfig) {
     setGuideScenario(null);
@@ -81,6 +129,9 @@ export default function TabletopEngine() {
         return;
       }
       setAarReport(report);
+      if (user) {
+        fetchMyRuns(user);
+      }
     } catch (err) {
       alert("Network error: could not reach /api/aar.");
       console.error(err);
@@ -296,7 +347,7 @@ export default function TabletopEngine() {
   if (!activeScenario || !state) {
     return (
       <main className="min-h-screen bg-slate-950 text-slate-100 p-8">
-        <div className="max-w-6xl mx-auto space-y-8">
+        <div className="max-w-6xl mx-auto space-y-10">
           <header className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-2">
               <h1 className="text-3xl font-bold tracking-tight">AI Governance Tabletop Engine</h1>
@@ -324,52 +375,125 @@ export default function TabletopEngine() {
           </header>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {SCENARIOS.map((scenario) => (
-              <div
-                key={scenario.scenario_id}
-                className="bg-slate-900 border border-slate-800 hover:border-indigo-500/70 rounded-xl p-5 flex flex-col justify-between transition-colors"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono text-indigo-400">{scenario.category}</span>
-                    <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300">
-                      {scenario.difficulty}
-                    </span>
+            {SCENARIOS.map((scenario) => {
+              const bestScore = bestScoreByScenario[scenario.scenario_id];
+              return (
+                <div
+                  key={scenario.scenario_id}
+                  className="bg-slate-900 border border-slate-800 hover:border-indigo-500/70 rounded-xl p-5 flex flex-col justify-between transition-colors"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-mono text-indigo-400 truncate">{scenario.category}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {bestScore !== undefined && (
+                          <span
+                            className={`px-2 py-0.5 rounded font-mono text-[11px] border ${
+                              bestScore >= 9
+                                ? "bg-emerald-950/70 text-emerald-300 border-emerald-800"
+                                : "bg-amber-950/70 text-amber-300 border-amber-800"
+                            }`}
+                          >
+                            Best: {bestScore}/12
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                          {scenario.difficulty}
+                        </span>
+                      </div>
+                    </div>
+                    <h2 className="font-bold text-base text-slate-100">{scenario.title}</h2>
+                    <p className="text-xs text-slate-400 leading-relaxed">{scenario.summary}</p>
                   </div>
-                  <h2 className="font-bold text-base text-slate-100">{scenario.title}</h2>
-                  <p className="text-xs text-slate-400 leading-relaxed">{scenario.summary}</p>
-                </div>
 
-                <div className="mt-5 space-y-3">
-                  <div className="pt-3 border-t border-slate-800 flex flex-wrap gap-1.5">
-                    {scenario.framework_mapping.map((tag) => (
-                      <span
-                        key={tag}
-                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800"
+                  <div className="mt-5 space-y-3">
+                    <div className="pt-3 border-t border-slate-800 flex flex-wrap gap-1.5">
+                      {scenario.framework_mapping.map((tag) => (
+                        <span
+                          key={tag}
+                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        onClick={() => setGuideScenario(scenario)}
+                        className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
                       >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      onClick={() => setGuideScenario(scenario)}
-                      className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
-                    >
-                      Pre-Brief Guide
-                    </button>
-                    <button
-                      onClick={() => startScenario(scenario)}
-                      className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
-                    >
-                      Start Scenario
-                    </button>
+                        Pre-Brief Guide
+                      </button>
+                      <button
+                        onClick={() => startScenario(scenario)}
+                        className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+                      >
+                        Start Scenario
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
+
+          {/* Personal Score History */}
+          <section className="space-y-3 pt-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
+                My Recent Completed Runs
+              </h2>
+              <span className="text-xs text-slate-500 font-mono">{user.email}</span>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-800/70 text-slate-300 text-xs uppercase">
+                  <tr>
+                    <th className="p-3">Date</th>
+                    <th className="p-3">Scenario</th>
+                    <th className="p-3">NIST Score</th>
+                    <th className="p-3">Govern / Map / Measure / Manage</th>
+                    <th className="p-3">Turns</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  {runsLoading ? (
+                    <tr>
+                      <td colSpan={5} className="p-5 text-center text-slate-400 text-xs">
+                        Loading your completed runs...
+                      </td>
+                    </tr>
+                  ) : myRuns.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="p-5 text-center text-slate-400 text-xs">
+                        No completed runs yet. Finish a scenario and click &ldquo;End &amp; Grade Exercise&rdquo; to log your NIST score.
+                      </td>
+                    </tr>
+                  ) : (
+                    myRuns.map((run) => (
+                      <tr key={run.id} className="hover:bg-slate-800/40">
+                        <td className="p-3 whitespace-nowrap text-slate-400 text-xs">
+                          {run.completedAt ? new Date(run.completedAt).toLocaleDateString() : "—"}
+                        </td>
+                        <td className="p-3 font-medium text-slate-200">{run.scenarioTitle}</td>
+                        <td className="p-3 font-mono font-bold">
+                          <span className={run.totalScore >= 9 ? "text-emerald-400" : "text-amber-400"}>
+                            {run.totalScore}/12
+                          </span>
+                        </td>
+                        <td className="p-3 font-mono text-xs text-slate-300">
+                          {run.scores.govern} / {run.scores.map} / {run.scores.measure} / {run.scores.manage}
+                        </td>
+                        <td className="p-3 text-slate-400 text-xs">{run.turnCount}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
 
         {preBriefDrawer}
