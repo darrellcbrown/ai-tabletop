@@ -1,117 +1,54 @@
 # AI Governance Tabletop Engine
 
-An interactive cybersecurity and AI governance tabletop simulator built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **OpenAI**, and **Firebase App Hosting**.
-
-Step into the Incident Commander seat across 5 AI incident scenarios, manage competing executive and legal priorities in real time, and receive an After-Action Report (AAR) graded against **NIST AI RMF 1.0**, **NIST AI 600-1 (GenAI Profile)**, and **NIST CSF 2.0**.
+An interactive incident response simulation platform designed to train AI security analysts, Incident Commanders, and governance leaders against realistic AI-specific threats. Powered by an LLM Game Master, live risk telemetry, and automated After-Action Report (AAR) grading aligned to the **NIST AI RMF (Govern, Map, Measure, Manage & Respond)**, **NIST AI 600-1**, and **NIST CSF 2.0**.
 
 ---
 
-## Core Features
+## Key Features
 
-* **5 AI Governance Scenarios:** Rogue Agent / Tool Abuse, Shadow AI Data Leak, Indirect Prompt Injection, Deepfake Executive Fraud, and Autonomous Workflow Error.
-* **Dynamic LLM Game Master (`/api/turn`):** Enforces specificity, advances a simulated incident clock, tracks live risk telemetry, and roleplays stakeholders.
-* **NIST After-Action Report (`/api/aar`):** Grades your completed transcript across *Govern, Map, Measure, and Manage & Respond* (0–12 scale), highlighting assumed vs. proven controls and top remediations.
-* **Access Control:** Locked down with **Firebase Google Sign-In** and a server-side + client-side **email allowlist**.
+* **6 High-Fidelity AI Incident Scenarios:** Interactive multi-turn simulations featuring competing executive, legal, engineering, and security stakeholder pressures.
+* **Pre-Brief / Focus Guides:** Slide-over drawer (`lib/scenario-guides.ts`) accessible from both the Scenario Picker and mid-simulation header, outlining the core governance challenge, target end-state, NIST focus areas, and common traps.
+* **Live Risk Telemetry:** Tracks Data Exposure Risk, Regulatory Exposure, Executive Trust, and Operational Downtime across every turn.
+* **Automated NIST AAR Grading:** Evaluates the full simulation transcript and hidden Game Master notes on a 0–12 scale (0–3 per NIST domain), surfacing *Assumed vs. Proven* control gaps and prioritized remediations.
+* **Firestore Persistence (`ai-tabletop`):** Automatically logs completed runs, scores, telemetry, AARs, transcripts, and GM notes to Cloud Firestore.
+* **Admin Analytics Dashboard (`/admin`):** Role-restricted dashboard with KPI summaries (completed runs, average NIST score, proficiency rate, weakest domain), scenario filtering, CSV export, and a clickable run-inspection modal with **NIST AAR Details** and **Full Transcript** tabs.
+* **Allowlist Access Control:** Google Sign-In via Firebase Auth restricted to explicitly allowlisted analyst (`ALLOWED_EMAILS`) and administrator (`ADMIN_EMAILS`) emails.
 
 ---
 
-## Project Structure
+## Scenario Catalog
+
+| Scenario ID | Title | Category | Core Governance & Security Challenge |
+| :--- | :--- | :--- | :--- |
+| `rogue-agent-01` | Over-Privileged HR Agent | Agent Permissions / NHI | Revoking over-broad Workday OAuth scopes and preserving Slack/tool-call forensics under uptime pressure. |
+| `shadow-ai-02` | Unauthorized Shadow AI Sync | Shadow AI / Data Exfiltration | Globally revoking OAuth grants across 14 enterprise accounts and coordinating Legal vendor-deletion demands. |
+| `prompt-injection-03` | RAG Tenant Isolation Failure | RAG Security / Prompt Injection | Disabling vulnerable RAG retrieval rather than relying on system-prompt patches during a live public disclosure. |
+| `deepfake-fraud-04` | Executive Voice Cloning Wire Fraud | AI-Enabled Social Engineering | Halting a $1.2M wire via out-of-band verification while investigating the underlying leak of confidential M&A details. |
+| `autonomous-error-05` | Silent Data Drift & Disparate Impact | Model Drift / AI Fairness | Classifying non-malicious upstream data drift as a formal governance/fair-lending incident and triggering HITL rollback. |
+| `supply-chain-06` | Poisoned Open-Weight Model in Production | AI Supply Chain / Model Integrity | Isolating a GPU inference cluster running a pickle-backdoored checkpoint, rotating secrets, and failing over to a vetted API. |
+
+---
+
+## Architecture & Key Files
+
+* **Framework:** Next.js (App Router) + Tailwind CSS
+* **Authentication:** Firebase Authentication (Google Sign-In)
+* **Database:** Cloud Firestore (named database ID: `ai-tabletop`, collection: `tabletop_runs`)
+* **Hosting:** Firebase App Hosting
 
 ```text
-ai-tabletop/
 ├── app/
-│   ├── api/
-│   │   ├── turn/route.ts      # Game Master simulation endpoint (auth-protected)
-│   │   └── aar/route.ts       # NIST AAR grading endpoint (auth-protected)
-│   └── page.tsx               # Login gate, Scenario Picker, and Tabletop UI
+│   ├── page.tsx                  # Scenario Picker, Pre-Brief Drawer, & Active Simulation UI
+│   ├── admin/page.tsx            # Admin Analytics Dashboard, CSV Export, & Run Inspection Modal
+│   └── api/
+│       ├── turn/route.ts         # Game Master turn simulation endpoint
+│       ├── aar/route.ts          # NIST AAR grading & Firestore persistence endpoint
+│       └── admin/runs/route.ts   # Admin-only Firestore analytics retrieval endpoint
 ├── components/
-│   └── AarModal.tsx           # NIST Scorecard modal
-├── lib/
-│   ├── aar.ts                 # AAR TypeScript interfaces
-│   ├── auth-server.ts         # Firebase Admin token verification + allowlist
-│   ├── firebase.ts            # Firebase client Auth initialization
-│   └── scenario.ts            # 5 AI governance scenarios and TurnState types
-├── apphosting.yaml            # Firebase App Hosting config & env variables
-└── .env.local                 # Local secrets (git-ignored, never commit)
-```
-
----
-
-## Local Development
-
-### 1. Configure Environment Variables
-Create a `.env.local` file in the project root:
-
-```env
-OPENAI_API_KEY=your_openai_api_key
-NEXT_PUBLIC_FIREBASE_API_KEY=your_firebase_api_key
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=ai-tabletop-2026.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=ai-tabletop-2026
-NEXT_PUBLIC_FIREBASE_APP_ID=your_firebase_app_id
-ALLOWED_EMAILS=iamdb247@gmail.com
-NEXT_PUBLIC_ALLOWED_EMAILS=iamdb247@gmail.com
-```
-
-### 2. Install & Run
-```powershell
-npm install
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### 3. Verify Production Build Before Pushing
-Always run a local production build before deploying to catch TypeScript or ESLint issues early:
-```powershell
-npm run build
-```
-
----
-
-## Managing Authorized Users
-
-Access is controlled by a comma-separated email allowlist enforced on both the UI (`NEXT_PUBLIC_ALLOWED_EMAILS`) and the server API routes (`ALLOWED_EMAILS`).
-
-To add or remove users:
-1. Update both variables in `apphosting.yaml` (and `.env.local` for local testing):
-   ```yaml
-   env:
-     - variable: ALLOWED_EMAILS
-       value: "iamdb247@gmail.com,seconduser@gmail.com"
-     - variable: NEXT_PUBLIC_ALLOWED_EMAILS
-       value: "iamdb247@gmail.com,seconduser@gmail.com"
-   ```
-2. Commit and push to `main` so Next.js rebuilds with the updated allowlist.
-
----
-
-## Deployment (Firebase App Hosting)
-
-Every push to the `main` branch on GitHub automatically triggers a Cloud Build and deploys a new Cloud Run revision via **Firebase App Hosting**.
-
-### Standard Deploy Workflow (PowerShell)
-```powershell
-git status
-git add .
-git commit -m "Describe your change"
-git push origin main
-```
-
-### Rotating the OpenAI API Key
-Secrets are stored in Google Cloud Secret Manager (never in `apphosting.yaml` or Git):
-```powershell
-firebase apphosting:secrets:set OPENAI_API_KEY
-```
-
-### Monitoring Rollouts
-Open [Firebase Console](https://console.firebase.google.com) → **Build → App Hosting → Rollouts** to view build progress, Cloud Build logs, and your live `*.hosted.app` URL.
-
----
-
-## Troubleshooting Quick Reference
-
-| Issue | Fix |
-| :--- | :--- |
-| **`auth/unauthorized-domain`** | Add your live `*.hosted.app` domain (without `https://`) in **Firebase Console → Authentication → Settings → Authorized domains**. |
-| **"Access Denied" after Google Sign-In** | Confirm your email is in both `ALLOWED_EMAILS` and `NEXT_PUBLIC_ALLOWED_EMAILS` in `apphosting.yaml`, then commit and push to trigger a rebuild. |
-| **Build fails on Firebase** | Run `npm run build` locally in PowerShell to inspect the exact TypeScript/ESLint error. Ensure `new OpenAI()` is initialized *inside* `POST` handlers, not at the top of the file. |
-| **Rollout didn't trigger** | Open **Firebase Console → App Hosting → Rollouts** and click **Create rollout** manually, or push an empty commit: `git commit --allow-empty -m "Trigger rollout" && git push origin main`. |
+│   └── AarModal.tsx              # Analyst After-Action Report modal
+└── lib/
+    ├── auth-server.ts            # Firebase Admin SDK, allowlist/admin checks, & Firestore ("ai-tabletop")
+    ├── firebase.ts               # Firebase client SDK initialization
+    ├── scenario.ts               # All 6 scenario definitions & initial states
+    ├── scenario-guides.ts        # Pre-Brief / Focus Guide content for all 6 scenarios
+    └── aar.ts                    # AAR TypeScript interfaces
