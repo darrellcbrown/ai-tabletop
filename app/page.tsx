@@ -175,6 +175,12 @@ export default function TabletopEngine() {
           <p className="text-sm text-slate-400">
             <span className="font-mono text-slate-200">{user.email}</span> is not authorized to use this tabletop engine.
           </p>
+          <button
+            onClick={() => signOut(auth)}
+            className="w-full py-2 px-4 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-semibold"
+          >
+            Sign Out
+          </button>
           {isAdmin && (
             <Link
               href="/admin"
@@ -182,13 +188,7 @@ export default function TabletopEngine() {
             >
               Admin Analytics
             </Link>
-          )}          
-          <button
-            onClick={() => signOut(auth)}
-            className="w-full py-2 px-4 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-semibold"
-          >
-            Sign Out
-          </button>
+          )}
         </div>
       </main>
     );
