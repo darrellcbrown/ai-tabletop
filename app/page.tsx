@@ -7,6 +7,7 @@ import { AarReport } from "@/lib/aar";
 import { useEffect } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut, User } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
+import Link from "next/link";
 
 interface FeedItem {
   role: "gm" | "player";
@@ -160,6 +161,11 @@ export default function TabletopEngine() {
       .filter(Boolean);
 
   const isAllowed = !!user.email && allowedEmails.includes(user.email.toLowerCase());
+  const adminEmails = (process.env.NEXT_PUBLIC_ADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  const isAdmin = !!user.email && adminEmails.includes(user.email.toLowerCase());
 
   if (!isAllowed) {
     return (
@@ -169,6 +175,14 @@ export default function TabletopEngine() {
           <p className="text-sm text-slate-400">
             <span className="font-mono text-slate-200">{user.email}</span> is not authorized to use this tabletop engine.
           </p>
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 rounded-lg text-xs font-semibold transition"
+            >
+              Admin Analytics
+            </Link>
+          )}          
           <button
             onClick={() => signOut(auth)}
             className="w-full py-2 px-4 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-semibold"
