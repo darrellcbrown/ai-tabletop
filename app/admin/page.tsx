@@ -59,6 +59,14 @@ const SCORE_STYLES: Record<number, string> = {
   3: "bg-emerald-950 text-emerald-300 border-emerald-800",
 };
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 export default function AdminDashboard() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -136,6 +144,185 @@ export default function AdminDashboard() {
   function openRunModal(run: RunRecord) {
     setSelectedRun(run);
     setActiveTab("aar");
+  }
+
+  function exportRunMarkdown(run: RunRecord) {
+    if (!run.aar) return;
+    const aar = run.aar;
+    const dateStr = run.completedAt
+      ? new Date(run.completedAt).toISOString().slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    const slug = run.scenarioTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+
+    const domainRows = (aar.domain_scores ?? [])
+      .map(
+        (d) =>
+          `| **${d.domain}** | \`${d.framework_ref}\` | **${d.score}/3** | ${d.evidence.replace(/\|/g, "\\|")} |`
+      )
+      .join("\n");
+
+    const gapsSection =
+      aar.assumed_vs_proven && aar.assumed_vs_proven.length > 0
+        ? aar.assumed_vs_proven
+            .map(
+              (g, i) =>
+                `${i + 1}. **Assumed Control:** ${g.assumed_control}\n   - **Reality:** ${g.reality}`
+            )
+            .join("\n")
+        : "_No assumed-vs-proven gaps recorded._";
+
+    const remediationsSection =
+      aar.top_remediations && aar.top_remediations.length > 0
+        ? aar.top_remediations.map((r, i) => `${i + 1}. ${r}`).join("\n")
+        : "_No remediations recorded._";
+
+    const markdown = [
+      `# After-Action Report: ${run.scenarioTitle}`,
+      "",
+      `**Analyst:** ${run.analystEmail}  `,
+      `**Date:** ${dateStr}  `,
+      `**Overall NIST Score:** ${run.totalScore} / 12${aar.grade_label ? ` (${aar.grade_label})` : ""}`,
+      "",
+      "---",
+      "",
+      "## Executive Summary",
+      aar.executive_summary || "_No executive summary recorded._",
+      "",
+      "## NIST Domain Scorecard",
+      "| Domain | Framework Ref | Score | Transcript Evidence |",
+      "| :--- | :--- | :---: | :--- |",
+      domainRows,
+      "",
+      "## Assumed vs. Proven Controls",
+      gapsSection,
+      "",
+      "## Top Remediations",
+      remediationsSection,
+      "",
+    ].join("\n");
+
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug}-${run.analystEmail.split("@")[0]}-aar-${dateStr}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportRunPdf(run: RunRecord) {
+    if (!run.aar) return;
+    const aar = run.aar;
+    const dateStr = run.completedAt
+      ? new Date(run.completedAt).toLocaleString()
+      : new Date().toLocaleDateString();
+
+    const printWindow = window.open("", "_blank", "width=900,height=700");
+    if (!printWindow) {
+      alert("Please allow pop-ups to print or save the PDF report.");
+      return;
+    }
+
+    const domainRowsHtml = (aar.domain_scores ?? [])
+      .map(
+        (d) => `
+        <tr>
+          <td><strong>${escapeHtml(d.domain)}</strong></td>
+          <td><code>${escapeHtml(d.framework_ref)}</code></td>
+          <td style="text-align:center;"><strong>${d.score}/3</strong></td>
+          <td>${escapeHtml(d.evidence)}</td>
+        </tr>`
+      )
+      .join("");
+
+    const gapsHtml =
+      aar.assumed_vs_proven && aar.assumed_vs_proven.length > 0
+        ? aar.assumed_vs_proven
+            .map(
+              (g) => `
+          <div class="card">
+            <div class="card-title">Assumed: ${escapeHtml(g.assumed_control)}</div>
+            <div><strong>Reality:</strong> ${escapeHtml(g.reality)}</div>
+          </div>`
+            )
+            .join("")
+        : "<p>No assumed-vs-proven gaps recorded.</p>";
+
+    const remediationsHtml =
+      aar.top_remediations && aar.top_remediations.length > 0
+        ? `<ol>${aar.top_remediations
+            .map((r) => `<li>${escapeHtml(r)}</li>`)
+            .join("")}</ol>`
+        : "<p>No remediations recorded.</p>";
+
+    printWindow.document.write(`<!DOCTYPE html>
+<html>
+  <head>
+    <title>AAR - ${escapeHtml(run.scenarioTitle)}</title>
+    <style>
+      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 36px; line-height: 1.5; font-size: 13px; }
+      header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 20px; }
+      h1 { margin: 0 0 4px 0; font-size: 20px; }
+      .meta { color: #475569; font-size: 12px; }
+      .score-box { text-align: right; }
+      .score { font-size: 22px; font-weight: 700; color: #3730a3; }
+      .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e0e7ff; color: #3730a3; font-size: 11px; font-weight: 600; }
+      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin: 22px 0 8px 0; }
+      table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+      th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; vertical-align: top; }
+      th { background: #f8fafc; font-size: 11px; text-transform: uppercase; color: #475569; }
+      code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+      .card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; page-break-inside: avoid; }
+      .card-title { font-weight: 600; color: #b45309; margin-bottom: 4px; }
+      ol { padding-left: 20px; }
+      li { margin-bottom: 6px; }
+      @media print { body { margin: 18px; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>After-Action Report: ${escapeHtml(run.scenarioTitle)}</h1>
+        <div class="meta">Analyst: ${escapeHtml(run.analystEmail)} • Completed ${escapeHtml(dateStr)}</div>
+      </div>
+      <div class="score-box">
+        <div class="score">${run.totalScore} / 12</div>
+        ${aar.grade_label ? `<div class="badge">${escapeHtml(aar.grade_label)}</div>` : ""}
+      </div>
+    </header>
+
+    <h2>Executive Summary</h2>
+    <p>${escapeHtml(aar.executive_summary || "No executive summary recorded.")}</p>
+
+    <h2>NIST Domain Scorecard</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Domain</th>
+          <th>Framework Ref</th>
+          <th style="text-align:center;">Score</th>
+          <th>Transcript Evidence</th>
+        </tr>
+      </thead>
+      <tbody>${domainRowsHtml}</tbody>
+    </table>
+
+    <h2>Assumed vs. Proven Controls</h2>
+    ${gapsHtml}
+
+    <h2>Top Remediations</h2>
+    ${remediationsHtml}
+  </body>
+</html>`);
+
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+    }, 250);
   }
 
   function exportCsv() {
@@ -560,6 +747,32 @@ export default function AdminDashboard() {
                 </div>
               )}
             </div>
+
+            {/* Modal Footer */}
+            <footer className="p-4 border-t border-slate-800 bg-slate-950 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => exportRunMarkdown(selectedRun)}
+                  disabled={!selectedRun.aar}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 transition"
+                >
+                  Export Markdown (.md)
+                </button>
+                <button
+                  onClick={() => exportRunPdf(selectedRun)}
+                  disabled={!selectedRun.aar}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 transition"
+                >
+                  Print / Save PDF
+                </button>
+              </div>
+              <button
+                onClick={() => setSelectedRun(null)}
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+              >
+                Close
+              </button>
+            </footer>
           </div>
         </div>
       )}
