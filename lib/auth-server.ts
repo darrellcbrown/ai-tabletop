@@ -10,7 +10,7 @@ function ensureAdminApp() {
 
 export function getAdminFirestore() {
   ensureAdminApp();
-  return getFirestore();
+  return getFirestore("ai-tabletop");
 }
 
 export interface VerifiedUser {
