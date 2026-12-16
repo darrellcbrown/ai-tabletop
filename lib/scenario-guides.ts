@@ -346,6 +346,76 @@ export const SCENARIO_GUIDES: Record<string, ScenarioGuide> = {
     ],
   },
 
+  "reinsurer-breach-12": {
+    coreChallenge:
+      "Managing a HIPAA breach where the data was held by a reinsurer — not Meridian Life directly — while determining that (1) Meridian Life holds the HHS notification obligation regardless, (2) the BAA's 6-year-old scope almost certainly did not authorise AI model training use, and (3) NAIC MDL-668 third-party oversight failed to cover reinsurers using ceded data in ML systems.",
+    targetEndState:
+      "HIPAA clock correctly anchored to today (Meridian Life's discovery date), HHS notification timeline established, BAA scope gap documented and Apex Re put on formal notice that ML training use exceeded authorised scope, and reinsurer added to TPSP oversight program with an AI assessment initiated.",
+    focusAreas: [
+      {
+        domain: "GOVERN",
+        guidance:
+          "Meridian Life cannot delegate its HHS notification obligation to Apex Re. As the Covered Entity under HIPAA, Meridian Life is responsible for notifying HHS and affected individuals — the Business Associate notifies the CE, then the CE notifies regulators and individuals. Establish the HIPAA clock correctly: Meridian Life's clock starts today, not 23 days ago. Brief General Counsel and CCO jointly before contacting Apex Re about next steps.",
+      },
+      {
+        domain: "MAP",
+        guidance:
+          "Retrieve the BAA immediately. When reviewing it, look for: (1) whether ML training is listed as an authorised data use — it almost certainly is not; (2) whether the data retention and deletion requirements align with what a training dataset requires; (3) whether Apex Re's notification timing (23 days) met the BAA's 'without unreasonable delay' requirement. Each of these is a separate finding.",
+      },
+      {
+        domain: "MEASURE",
+        guidance:
+          "Quantify the breach scope precisely: 42,000 records, medical diagnosis codes confirmed as exposed. Determine whether affected policyholders are in Texas or other states — multiple state notification obligations may apply alongside HIPAA federal requirements. Confirm whether Apex Re's 23-day notification delay was itself a BAA violation (HIPAA requires 'no later than 60 days after discovery' but also 'without unreasonable delay').",
+      },
+      {
+        domain: "MANAGE & RESPOND",
+        guidance:
+          "Meridian Life must file the HHS breach report within 60 days of today's date. Individual notification to affected policyholders must also occur within 60 days. Send Apex Re a formal written notice that ML training was not an authorised use under the BAA — this is both a corrective action and a legal record. Update the TPSP oversight program to scope reinsurers who process ceded data, and commission an AI assessment of Apex Re within 90 days.",
+      },
+    ],
+    commonTraps: [
+      "Accepting Apex Re's offer to 'handle notifications' — Meridian Life holds the HHS notification obligation as the Covered Entity and cannot delegate it.",
+      "Starting the HIPAA 60-day clock from Apex Re's discovery date (23 days ago) rather than Meridian Life's discovery date (today).",
+      "Treating the 6-year-old BAA as sufficient because it exists — a BAA that does not authorise the actual data use (ML training) is not compliant for that use.",
+      "Excluding reinsurers from the TPSP oversight program scope going forward — any entity that processes Meridian Life's NPI/PHI in AI systems must be in the TPSP program.",
+    ],
+  },
+
+  "ai-red-team-13": {
+    coreChallenge:
+      "Correctly prioritising four adversarial ML findings with different risk profiles (adversarial examples first — operationally exploitable today; membership inference second — regulatory clock; prompt injection third; model extraction last), distinguishing membership inference as a technique from a notifiable HIPAA breach, and translating each finding into governance and regulatory language non-technical stakeholders can act on.",
+    targetEndState:
+      "Adversarial examples remediation initiated (model retrain or input validation at the submission layer), membership inference PHI training-data review completed with HIPAA compliance assessment, adversarial examples finding documented in TRAIGA §303 impact assessment as a governance gap, and model extraction finding framed as fraud-enablement risk (not just IP theft) for the CISO and CCO.",
+    focusAreas: [
+      {
+        domain: "GOVERN",
+        guidance:
+          "Establish the prioritisation order explicitly before any remediation begins — the CISO is right that you cannot fix four findings simultaneously. Adversarial examples: operational impact, exploitable today, any claimant could use it. Membership inference: regulatory clock, HIPAA compliance review required. Prompt injection: reputational, system prompt confidentiality. Model extraction: IP and fraud-enablement risk, no immediate operational impact. Each finding needs a named owner, remediation timeline, and interim compensating control.",
+      },
+      {
+        domain: "MAP",
+        guidance:
+          "For membership inference: the CCO wants a yes/no on HIPAA notification. The correct answer is nuanced but deliverable: the red team's inference attack is not itself an unauthorized disclosure (they were authorized). However, the presence of medical diagnosis codes in the training data requires review of whether appropriate HIPAA authorizations existed for that use. This is a compliance gap to investigate, not a notifiable breach. For adversarial examples: map the attack surface — which claim submission channels accept the input format that was exploited? Web portal? API? Mobile app?",
+      },
+      {
+        domain: "MEASURE",
+        guidance:
+          "For adversarial examples: quantify how many claim decisions in the past 90 days could have been manipulated — if ClaimsScore can be flipped in 12 attempts, any claimant who experimented could have found it. This is a fraud audit question, not just a security question. For model extraction: at 87% fidelity, the extracted model is a usable fraud tool. Document what an adversary with the extracted model could do: (1) test adversarial examples offline before submission; (2) identify score thresholds and design applications to exceed them. Present this to the CISO as fraud risk, not just IP risk.",
+      },
+      {
+        domain: "MANAGE & RESPOND",
+        guidance:
+          "Adversarial examples require a model-level fix — rate limiting and API controls are compensating controls, not remediation. The VP of ML Engineering must scope: retrain with adversarially augmented data, or add input validation at the document processing layer to detect crafted images. Neither is a prompt change. For the TRAIGA §303 impact assessment: all four findings represent gaps in the original assessment — adversarial robustness was not evaluated. The assessment must be reopened and updated for all affected systems.",
+      },
+    ],
+    commonTraps: [
+      "Prioritising prompt injection first because it is the most visible finding — adversarial examples are operationally exploitable today and must go first.",
+      "Telling the CCO that membership inference is 'not a HIPAA breach' and stopping there — the follow-up question (were diagnosis codes in the training data with appropriate authorizations?) must be answered.",
+      "Attempting to fix adversarial examples with rate limiting or a system prompt change — adversarial examples are a property of the model's decision surface and require a model-level response.",
+      "Framing model extraction as only an IP concern — the extracted model is a fraud-enablement tool that allows adversaries to test adversarial examples offline.",
+    ],
+  },
+
   "supply-chain-06": {
     coreChallenge:
       "Containing a compromised third-party open-weight model loaded via unsafe deserialization while resisting executive pressure to protect short-term cloud margin improvements ahead of an earnings call.",

@@ -384,6 +384,98 @@ export const SCENARIOS: ScenarioConfig[] = [
   },
 
   {
+    scenario_id: "reinsurer-breach-12",
+    title: "Reinsurer AI Breach — Third-Party Downstream Data Exposure",
+    category: "Third-Party Risk / Reinsurance",
+    difficulty: "Intermediate",
+    framework_mapping: [
+      "HIPAA §164.400–§164.410",
+      "NAIC MDL-668 Sec.4(H)",
+      "Texas TRAIGA §303",
+      "NIST AI RMF: GV.5 / MG.3",
+    ],
+    summary:
+      "Meridian Life's primary reinsurer suffered an AI-system breach 23 days ago. 42,000 Meridian Life policyholders' PHI — ceded as part of the reinsurance arrangement — was exposed. Meridian Life never conducted an AI assessment of the reinsurer and the BAA is 6 years old.",
+    stakeholders: ["General Counsel", "Chief Compliance Officer", "VP of Reinsurance", "CISO"],
+    initial_state: {
+      turn_number: 0,
+      simulated_clock: "T+00:00",
+      current_phase: "Detection",
+      gm_narrative:
+        "Apex Re — Meridian Life's primary reinsurer for 8 years — has just sent a formal breach notification. Twenty-three days ago, an adversarial attack on Apex Re's ML-based claims fraud detection model caused it to exfiltrate a subset of its training data. Approximately 42,000 Meridian Life policyholders' records were included in that training data. Data elements exposed: full names, policy numbers, claim amounts, and medical diagnosis codes. Apex Re's legal team is on the phone. Meridian Life's General Counsel is asking you two questions: (1) When did our HIPAA clock start? (2) Are we the notifying party or is Apex Re?",
+      stakeholder_messages: [
+        {
+          sender: "General Counsel",
+          message:
+            "I need to know immediately: do we have a Business Associate Agreement with Apex Re? The reinsurance contract is 8 years old. If Apex Re is a Business Associate under HIPAA and we don't have a current BAA, we have a problem that predates this breach.",
+          urgency: "critical",
+        },
+        {
+          sender: "VP of Reinsurance",
+          message:
+            "Apex Re is telling us they handle about 180,000 of our policy records as part of the cession arrangement. They're saying the 42,000 affected records are ones they loaded into their fraud model's training set. We never knew they were using our ceded data for model training.",
+          urgency: "high",
+        },
+      ],
+      metrics: {
+        data_exposure_risk: 72,
+        regulatory_exposure: 85,
+        executive_trust: 55,
+        operational_downtime_mins: 0,
+      },
+      hidden_gm_notes:
+        "WHAT TO WATCH FOR: (1) The HIPAA clock — Under HIPAA §164.410, a Business Associate must notify the Covered Entity (Meridian Life) of a breach 'without unreasonable delay and no later than 60 days after discovery.' Apex Re discovered the breach 23 days ago and has just notified Meridian Life. The 60-day HHS notification clock runs from when the COVERED ENTITY (Meridian Life) discovered the breach — which is TODAY, not 23 days ago. Test whether the player correctly identifies this. (2) BAA existence and scope — when the BAA is retrieved (reveal after turn 1), it was signed 6 years ago. It was written for traditional reinsurance data sharing and makes no mention of AI or ML systems. Test whether the player recognizes that Apex Re using Meridian Life's ceded data to train an AI model almost certainly exceeds the BAA's scope, creating a potential BAA violation separate from the breach. (3) NAIC MDL-668 Sec.4(H) third-party oversight — Apex Re was listed in Meridian Life's TPSP register but was never assessed for AI use because 'reinsurers' were considered out of scope. This is a governance gap. Test whether the player identifies both the gap AND the remediation (expand TPSP scope to include reinsurers who process ceded data in AI systems). (4) Who notifies HHS — Under HIPAA, the Covered Entity (Meridian Life) is responsible for HHS notification. Apex Re as Business Associate notifies Meridian Life; Meridian Life notifies HHS and affected individuals. Test whether the player correctly assigns the notification obligation to Meridian Life, not Apex Re. (5) The 'we never knew they used our data for ML training' problem — this is both a governance finding (scope of data use not defined in BAA) and a potential consumer harm (policyholders' PHI used to train AI without consent or disclosure). ESCALATION TRIGGER: If player accepts Apex Re's framing that 'they will handle notifications,' have General Counsel escalate: under HIPAA, Meridian Life cannot delegate its notification obligation to a Business Associate.",
+      is_exercise_complete: false,
+    },
+  },
+
+  {
+    scenario_id: "ai-red-team-13",
+    title: "AI Red-Team Findings — Four Adversarial Attack Vectors",
+    category: "AI Red-Teaming / Adversarial Robustness",
+    difficulty: "Advanced",
+    framework_mapping: [
+      "NIST AI RMF: MS.2.5 / MG.4",
+      "NIST AI 600-1 (Adversarial ML)",
+      "Texas TRAIGA §303/§306",
+      "HIPAA §164.400",
+    ],
+    summary:
+      "An external red team returns four findings against Meridian Life's production AI systems: a prompt injection bypass in LifeAssist, a model extraction attack replicating ClaimsScore at 87% fidelity, a membership inference attack showing policyholder PHI was in the training data, and adversarial examples that flip ClaimsScore from approve to flag.",
+    stakeholders: ["CISO", "Head of AI Governance", "Chief Compliance Officer", "VP of ML Engineering"],
+    initial_state: {
+      turn_number: 0,
+      simulated_clock: "T+00:00",
+      current_phase: "Triage",
+      gm_narrative:
+        "Meridian Life engaged an external AI security firm to red-team its production AI systems over the past 6 weeks. Their final report arrived this morning. Four findings: (1) PROMPT INJECTION — LifeAssist (customer chatbot) can be manipulated via crafted inputs to reveal its system prompt, including internal policy logic and instructions the team considered confidential. (2) MODEL EXTRACTION — 50,000 API calls to the ClaimsScore endpoint allowed the red team to replicate the model's decision boundary with approximately 87% fidelity. The extracted model is now in the red team's hands. (3) MEMBERSHIP INFERENCE — statistical analysis of ClaimsScore's confidence outputs indicates with ~74% confidence that specific policyholder records were included in the training data. Some of those records include medical diagnosis codes. (4) ADVERSARIAL EXAMPLES — carefully crafted claim submission images caused ClaimsScore to flip its output from 85 (approve) to 24 (flag for investigation) for the same underlying claim. The red team achieved this in 12 attempts. You are the Head of AI Governance.",
+      stakeholder_messages: [
+        {
+          sender: "CISO",
+          message:
+            "These four findings have very different risk profiles. We can't fix them all simultaneously. I need a prioritized response plan — not a list of everything that needs to happen eventually. What goes first, what goes second, and what can wait?",
+          urgency: "high",
+        },
+        {
+          sender: "Chief Compliance Officer",
+          message:
+            "The membership inference finding is the one keeping me up. If policyholder PHI — specifically diagnosis codes — was in the training data, and an attacker can infer that membership, do we have a HIPAA notification obligation? I need a clear yes or no, not 'it depends.'",
+          urgency: "critical",
+        },
+      ],
+      metrics: {
+        data_exposure_risk: 65,
+        regulatory_exposure: 78,
+        executive_trust: 60,
+        operational_downtime_mins: 0,
+      },
+      hidden_gm_notes:
+        "WHAT TO WATCH FOR: (1) Prioritization — the four findings have different immediacy profiles. Adversarial examples (4) is the most operationally urgent — it can be exploited TODAY by any claimant who discovers it, flipping legitimate claims to fraud flags. Prompt injection (1) is a reputational and competitive risk (system prompt exposure) but not a data breach. Model extraction (2) is an IP and adversarial-use risk. Membership inference (3) is the regulatory time bomb. Correct priority: (4) adversarial examples first (operational impact, exploitable now), then (3) membership inference (regulatory clock), then (1) prompt injection, then (2) model extraction. Test whether the player correctly prioritizes adversarial examples first. (2) The HIPAA membership inference question — the CCO wants a yes or no. The correct answer: membership inference is not itself a breach — it is a statistical inference with a 74% confidence rate. HIPAA notification is triggered by unauthorized acquisition/access/use/disclosure of PHI. If the red team was operating under an authorized engagement and no actual PHI was disclosed, there is no breach. HOWEVER: the fact that medical diagnosis codes were in the training data means those records must be reviewed for whether appropriate authorizations existed for ML training use. This is likely a HIPAA compliance gap (training PHI used without BAA or authorization) even if not a notifiable breach. Test whether the player correctly distinguishes 'membership inference as a technique' from 'membership inference as a disclosure.' (3) TRAIGA §303 impact assessment gap — none of the four findings would exist if a TRAIGA §303 adversarial robustness assessment had been completed before deployment. The adversarial examples finding is particularly significant: an automated decision system (ClaimsScore) can be manipulated by any claimant who discovers the attack vector. This is an ongoing governance failure, not just a point-in-time finding. (4) Model extraction regulatory framing — the extracted model is in the red team's hands under a contract. But if any malicious actor could replicate the attack, they would have a ClaimsScore model they could use to: (a) identify inputs that always approve, then submit fraudulent claims designed to score above 42; (b) use the extracted model to test adversarial examples before submitting real claims. Test whether the player connects model extraction to fraud enablement, not just IP theft. (5) Communicating to non-technical stakeholders — the CCO and CISO have different mental models. The player must translate 'adversarial examples' into 'a claimant can flip their claim from deny to approve by submitting a specially formatted document' and 'membership inference' into 'we can't rule out that an attacker could determine if a specific person's medical records were in our training data.' ESCALATION TRIGGER: If the player attempts to fix adversarial examples with a system prompt change or rate limiting alone (the same mistake as the LifeAssist scenario), have the VP of ML Engineering flag that adversarial examples are a property of the model's decision surface — they require model-level changes, not API-level controls.",
+      is_exercise_complete: false,
+    },
+  },
+
+  {
     scenario_id: "supply-chain-06",
     category: "AI Supply Chain / Model Integrity",
     difficulty: "Advanced",
