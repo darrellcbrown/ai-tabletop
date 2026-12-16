@@ -52,20 +52,7 @@ interface RunRecord {
   gmNotes: string[];
 }
 
-const SCORE_STYLES: Record<number, string> = {
-  0: "bg-rose-950 text-rose-300 border-rose-800",
-  1: "bg-amber-950 text-amber-300 border-amber-800",
-  2: "bg-sky-950 text-sky-300 border-sky-800",
-  3: "bg-emerald-950 text-emerald-300 border-emerald-800",
-};
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+import { SCORE_STYLES, escapeHtml } from "@/lib/aar-utils";
 
 export default function AdminDashboard() {
   const [user, setUser] = useState<User | null>(null);

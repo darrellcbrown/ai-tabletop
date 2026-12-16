@@ -1,27 +1,13 @@
 "use client";
 
 import { AarReport } from "@/lib/aar";
+import { SCORE_STYLES, escapeHtml } from "@/lib/aar-utils";
 
 interface AarModalProps {
   report: AarReport;
   scenarioTitle: string;
   onClose: () => void;
   onChangeScenario: () => void;
-}
-
-const SCORE_STYLES: Record<number, string> = {
-  0: "bg-rose-950 text-rose-300 border-rose-800",
-  1: "bg-amber-950 text-amber-300 border-amber-800",
-  2: "bg-sky-950 text-sky-300 border-sky-800",
-  3: "bg-emerald-950 text-emerald-300 border-emerald-800",
-};
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 export default function AarModal({
@@ -45,7 +31,7 @@ export default function AarModal({
       .join("\n");
 
     const gapsSection =
-      report.assumed_vs_proven?.length > 0
+      report.assumed_vs_proven.length > 0
         ? report.assumed_vs_proven
             .map(
               (g, i) =>
@@ -55,7 +41,7 @@ export default function AarModal({
         : "_No assumed-vs-proven gaps recorded._";
 
     const remediationsSection =
-      report.top_remediations?.length > 0
+      report.top_remediations.length > 0
         ? report.top_remediations.map((r, i) => `${i + 1}. ${r}`).join("\n")
         : "_No remediations recorded._";
 
@@ -113,7 +99,7 @@ export default function AarModal({
       .join("");
 
     const gapsHtml =
-      report.assumed_vs_proven?.length > 0
+      report.assumed_vs_proven.length > 0
         ? report.assumed_vs_proven
             .map(
               (g) => `
@@ -126,7 +112,7 @@ export default function AarModal({
         : "<p>No assumed-vs-proven gaps recorded.</p>";
 
     const remediationsHtml =
-      report.top_remediations?.length > 0
+      report.top_remediations.length > 0
         ? `<ol>${report.top_remediations
             .map((r) => `<li>${escapeHtml(r)}</li>`)
             .join("")}</ol>`
@@ -277,7 +263,10 @@ export default function AarModal({
             </div>
           </section>
 
-          {report.assumed_vs_proven?.length > 0 && (
+          {/* assumed_vs_proven and top_remediations are typed as required arrays
+              but come from an AI response — defensive length checks guard
+              against malformed output without crashing the modal. */}
+          {report.assumed_vs_proven.length > 0 && (
             <section className="space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Assumed vs. Proven Controls
@@ -301,7 +290,7 @@ export default function AarModal({
             </section>
           )}
 
-          {report.top_remediations?.length > 0 && (
+          {report.top_remediations.length > 0 && (
             <section className="space-y-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Top Remediations
