@@ -42,15 +42,5 @@ env:
     value: 1:617471587167:web:0cc60690e7221b99813cea
   - variable: ALLOWED_EMAILS
     secret: ALLOWED_EMAILS
-  - variable: NEXT_PUBLIC_ALLOWED_EMAILS
-    secret: ALLOWED_EMAILS
-    availability:
-      - BUILD
-      - RUNTIME
   - variable: ADMIN_EMAILS
     secret: ADMIN_EMAILS
-  - variable: NEXT_PUBLIC_ADMIN_EMAILS
-    secret: ADMIN_EMAILS
-    availability:
-      - BUILD
-      - RUNTIME

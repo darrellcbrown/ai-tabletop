@@ -41,6 +41,9 @@ export default function TabletopEngine() {
 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [accessLoading, setAccessLoading] = useState(false);
+  const [isAllowed, setIsAllowed] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [myRuns, setMyRuns] = useState<MyRunRecord[]>([]);
   const [runsLoading, setRunsLoading] = useState(false);
 
@@ -48,8 +51,31 @@ export default function TabletopEngine() {
     return onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthLoading(false);
+      if (!currentUser) {
+        setIsAllowed(false);
+        setIsAdmin(false);
+      }
     });
   }, []);
+
+  // Resolve access level server-side — never reads NEXT_PUBLIC_ALLOWED_EMAILS
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    setAccessLoading(true);
+    user.getIdToken().then((token) =>
+      fetch("/api/me", { headers: { Authorization: `Bearer ${token}` } })
+    ).then((res) => res.json()).then((data) => {
+      if (cancelled) return;
+      setIsAllowed(!!data.isAllowed);
+      setIsAdmin(!!data.isAdmin);
+    }).catch(() => {
+      if (!cancelled) { setIsAllowed(false); setIsAdmin(false); }
+    }).finally(() => {
+      if (!cancelled) setAccessLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [user]);
 
   const fetchMyRuns = useCallback(async (currentUser: User) => {
     setRunsLoading(true);
@@ -199,7 +225,7 @@ export default function TabletopEngine() {
     }
   }
 
-  if (authLoading) {
+  if (authLoading || accessLoading) {
     return (
       <main className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center">
         Loading...
@@ -225,20 +251,6 @@ export default function TabletopEngine() {
       </main>
     );
   }
-
-  const allowedEmails = (process.env.NEXT_PUBLIC_ALLOWED_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-  const isAllowed = !!user.email && allowedEmails.includes(user.email.toLowerCase());
-
-  const adminEmails = (process.env.NEXT_PUBLIC_ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-  const isAdmin = !!user.email && adminEmails.includes(user.email.toLowerCase());
 
   if (!isAllowed) {
     return (
