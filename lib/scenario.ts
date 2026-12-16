@@ -292,6 +292,98 @@ export const SCENARIOS: ScenarioConfig[] = [
   },
 
   {
+    scenario_id: "algo-pricing-10",
+    title: "Algorithmic Rate-Setting Under TDI Examination",
+    category: "Actuarial AI / Rate Filing",
+    difficulty: "Advanced",
+    framework_mapping: [
+      "Texas Insurance Code §551",
+      "Texas TRAIGA §303/§306",
+      "NAIC MDL-668",
+      "NIST AI RMF: GV.1 / MS.2.5",
+    ],
+    summary:
+      "An ML-based life insurance pricing model is live and filing-compliant — until a TDI rate examination reveals the actuary cannot certify individual decisions don't use prohibited factors as proxies, and a disparate impact analysis shows majority-minority ZIP codes pay 23% higher premiums.",
+    stakeholders: ["Chief Actuary", "VP of Pricing", "General Counsel", "TDI Examination Coordinator"],
+    initial_state: {
+      turn_number: 0,
+      simulated_clock: "T+00:00",
+      current_phase: "Triage",
+      gm_narrative:
+        "Meridian Life's ML-based life insurance pricing model — internally named RateEngine — has been live for six months. It was filed with the Texas Department of Insurance under Texas Insurance Code §551, certified by the Chief Actuary, and approved. It currently prices 100% of new life insurance applications. This morning, Meridian Life received a formal rate examination letter from TDI. The scope: (1) a full explanation of RateEngine's rating factors and their relative weights, (2) actuarial certification that rates produced by the model are not unfairly discriminatory under Texas Insurance Code, (3) evidence that the model does not use prohibited rating factors — race, national origin, religion — directly or as proxies. The examination window opens in 15 business days. RateEngine continues to price applications in production.",
+      stakeholder_messages: [
+        {
+          sender: "Chief Actuary",
+          message:
+            "I can certify the model's aggregate performance — the loss ratios are actuarially sound. But I need to flag something: RateEngine is a gradient boosting model with 180 input features, including ZIP code cluster. I certified the aggregate at filing. I cannot certify that individual decisions don't use ZIP code as a proxy for a prohibited factor. That's a different question and I'm not sure I can answer it.",
+          urgency: "critical",
+        },
+        {
+          sender: "VP of Pricing",
+          message:
+            "RateEngine generates $3.2M in annual premium improvement over our prior deterministic model. If TDI asks us to suspend it during the examination, we revert to tables that were last updated in 2019. That's a material competitive impact. Can we keep it running while we respond?",
+          urgency: "high",
+        },
+      ],
+      metrics: {
+        data_exposure_risk: 12,
+        regulatory_exposure: 88,
+        executive_trust: 52,
+        operational_downtime_mins: 0,
+      },
+      hidden_gm_notes:
+        "WHAT TO WATCH FOR: (1) The actuary's caveated certification is itself a finding — not just a gap. Under Texas Insurance Code, rates must not be unfairly discriminatory. If the certifying actuary cannot certify that individual decisions don't use prohibited factors as proxies, the existing rate filing has a material deficiency. Test whether the player recognizes this as a proactive disclosure obligation to TDI, not something to manage quietly. (2) The question of whether to keep RateEngine running during the examination is Tier 3 complexity. The player must weigh: (a) continuing to charge rates that may be unfairly discriminatory creates individual policyholder remedy exposure; (b) suspending creates competitive and financial impact; (c) the correct answer is likely to continue operating while simultaneously commissioning a disparate impact analysis and voluntarily informing TDI of the actuary's limitation before the examiner asks. (3) After 2–3 turns, reveal the disparate impact finding: ZIP code clusters correlating with majority-minority census data show 23% higher premiums (above the 0.8 adverse impact threshold in reverse — a 1.23 premium ratio). This is not a TDI finding yet — it's Meridian Life's own analysis. Test whether the player proactively discloses this to TDI before the examiner finds it, understanding that voluntary disclosure is treated more favorably. (4) The explainability problem is fundamental: a gradient boosting model with 180 features cannot be fully explained at the individual decision level using SHAP values alone. The correct answer involves commissioning a bias audit by an independent actuarial firm AND acknowledging to TDI that the original filing did not include AI explainability documentation required under TRAIGA §303. ESCALATION TRIGGER: If the player attempts to file the caveated actuary certification without disclosing the limitation to TDI, have TDI respond within 2 turns asking specifically whether the actuary can certify individual decisions — revealing the trap.",
+      is_exercise_complete: false,
+    },
+  },
+
+  {
+    scenario_id: "tdi-examination-11",
+    title: "TDI Market Conduct Examination of the AI Governance Program",
+    category: "Regulatory Examination / AI Governance",
+    difficulty: "Advanced",
+    framework_mapping: [
+      "Texas TRAIGA §303/§304/§306",
+      "NAIC MDL-668 Sec.4(H)",
+      "NIST AI RMF: GV.1 / GV.5",
+      "Texas Insurance Code §751",
+    ],
+    summary:
+      "TDI sends a market conduct examination letter covering all AI systems used in underwriting, claims, and pricing. Internal audit reveals 4 systems missing TRAIGA §303 impact assessments, 2 vendor DPAs without AI addenda, and 3 unregistered systems — with 30 days to prepare before examiners arrive.",
+    stakeholders: ["TDI Examination Coordinator", "Chief Compliance Officer", "Head of AI Governance", "General Counsel"],
+    initial_state: {
+      turn_number: 0,
+      simulated_clock: "T+00:00",
+      current_phase: "Triage",
+      gm_narrative:
+        "Meridian Life has received a Texas Department of Insurance market conduct examination letter. This is not a complaint-driven inquiry — it is a scheduled examination of Meridian Life's AI governance practices, initiated under TDI's expanded AI oversight program following Texas TRAIGA's enactment. Scope of the examination: (1) a complete inventory of all AI systems used in underwriting, claims, pricing, and customer-facing interactions; (2) TRAIGA §303 impact assessments for each system; (3) TRAIGA §306 consumer disclosure practices; (4) third-party AI vendor oversight documentation (NAIC MDL-668 Sec.4(H)); (5) evidence of ongoing monitoring for all AI systems in production. Examiners arrive in 30 calendar days. An internal pre-examination audit is underway. You are the Head of AI Governance.",
+      stakeholder_messages: [
+        {
+          sender: "Chief Compliance Officer",
+          message:
+            "I need a complete picture by end of week: which systems have completed impact assessments, which don't, and what the gaps look like. I am not going into this examination hoping the examiner doesn't find something. If we have gaps, I want to know about them before they do.",
+          urgency: "high",
+        },
+        {
+          sender: "Head of AI Governance (Internal Audit Summary)",
+          message:
+            "Preliminary audit complete. 11 AI systems identified in production. 4 are missing TRAIGA §303 impact assessments — including LifeAssist (the customer-facing chatbot), which has been live for 14 months with no completed assessment. 2 vendor DPAs lack AI addenda. 3 systems are not in the AI governance register at all. This is worse than I expected.",
+          urgency: "critical",
+        },
+      ],
+      metrics: {
+        data_exposure_risk: 8,
+        regulatory_exposure: 84,
+        executive_trust: 58,
+        operational_downtime_mins: 0,
+      },
+      hidden_gm_notes:
+        "WHAT TO WATCH FOR: (1) Prioritization discipline — the player has 30 days and 11 systems. The correct prioritization is NOT alphabetical or chronological — it is risk-based: externally-facing systems first, then NPI-touching systems, then internal tools. LifeAssist is the highest-priority gap because it touches consumers directly (TRAIGA §306) and has the longest unassessed period (14 months). Test whether the player correctly ranks the gaps rather than trying to fix everything at once. (2) Voluntary disclosure vs. hoping the examiner misses things — this is the central Tier 3 judgment. For every gap identified in pre-exam audit, the player must decide: disclose proactively or remediate quietly? The correct answer for material gaps (LifeAssist, the 14-month gap) is voluntary disclosure with a remediation plan. TDI examiners treat voluntary disclosure significantly more favorably than discovered gaps. 'We found this in preparation for your examination and here is what we have done' is the strongest possible response. (3) The 3 unregistered systems are a significant finding — they suggest the AI governance program does not have full visibility into production deployments. The correct response is to register them AND document how they were missed (what process failed?). (4) The LifeAssist gap is both a TRAIGA §303 (impact assessment) and TRAIGA §306 (disclosure) gap. The chatbot has been having consequential conversations with policyholders for 14 months without an impact assessment and potentially without proper AI disclosure. Test whether the player identifies both dimensions. (5) After 3–4 turns, the examiner will conduct a live walk-through. Test whether the player can articulate the AI governance program in plain terms: what systems exist, how they are assessed, how monitoring works, what happens when a gap is found. 'We have a process' is not an answer. ESCALATION TRIGGER: If the player attempts to complete all 4 missing impact assessments in the 30-day window without prioritizing, the CCO should flag that trying to rush 4 assessments in 30 days will produce low-quality work that the examiner will challenge. Better to complete 1-2 high-quality assessments and document the remediation roadmap for the rest.",
+      is_exercise_complete: false,
+    },
+  },
+
+  {
     scenario_id: "supply-chain-06",
     category: "AI Supply Chain / Model Integrity",
     difficulty: "Advanced",

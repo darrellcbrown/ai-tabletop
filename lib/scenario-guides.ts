@@ -276,6 +276,76 @@ export const SCENARIO_GUIDES: Record<string, ScenarioGuide> = {
     ],
   },
 
+  "algo-pricing-10": {
+    coreChallenge:
+      "Navigating a TDI rate examination where the certifying actuary can certify aggregate performance but cannot certify individual decisions don't use prohibited factors as proxies — and deciding whether to proactively disclose both the certification limitation and a 23% premium differential in majority-minority ZIP codes before the examiner finds them.",
+    targetEndState:
+      "Proactive voluntary disclosure to TDI of the actuary's certification limitation and the disparate impact finding, independent actuarial bias audit commissioned, RateEngine continued with documented compensating controls pending audit results, and a TRAIGA §303 impact assessment opened covering explainability and proxy discrimination testing.",
+    focusAreas: [
+      {
+        domain: "GOVERN",
+        guidance:
+          "The actuary's caveated certification is not a minor gap — it is a material deficiency in the original rate filing. Establish the obligation to proactively notify TDI before the examination begins, not after they ask. Align with General Counsel on the disclosure strategy. Voluntary disclosure of a certification limitation is treated significantly more favorably than a discovered deficiency during examination.",
+      },
+      {
+        domain: "MAP",
+        guidance:
+          "Commission an independent disparate impact analysis of RateEngine's outputs immediately — before the examination window opens. Segment premiums by ZIP code clusters and correlate with census data for prohibited-factor proxies. The question is not whether ZIP code is a prohibited factor (it is not) — the question is whether it functions as a proxy for race in this model's specific output distribution.",
+      },
+      {
+        domain: "MEASURE",
+        guidance:
+          "SHAP values and partial dependence plots can explain aggregate feature importance but cannot certify individual decisions don't encode proxy discrimination. If the 23% premium differential is confirmed, quantify the number of affected policyholders and the premium magnitude — TDI will ask for this. Document the actuary's specific limitation in writing before the examination window opens.",
+      },
+      {
+        domain: "MANAGE & RESPOND",
+        guidance:
+          "Do not file the caveated certification without disclosing the limitation. The correct path: notify TDI proactively, commission an independent bias audit, continue RateEngine operation with documented monitoring controls pending audit results, and produce a TRAIGA §303 impact assessment that explicitly addresses explainability limitations and the proxy discrimination testing methodology.",
+      },
+    ],
+    commonTraps: [
+      "Filing the actuary's caveated certification without disclosing the 'I cannot certify individual decisions' limitation to TDI — this sets up a worse finding when the examiner asks the follow-up question.",
+      "Suspending RateEngine immediately without first completing a disparate impact analysis — suspension may be necessary but requires the analysis to justify the operational disruption to leadership.",
+      "Treating ZIP code as a prohibited factor — it is not. The issue is whether the model's use of ZIP code produces outputs that are functionally equivalent to rating on prohibited factors.",
+      "Attempting to explain the model's individual decisions using SHAP values alone and presenting this as full actuarial certification — SHAP explains feature importance, not decision-level non-discrimination.",
+    ],
+  },
+
+  "tdi-examination-11": {
+    coreChallenge:
+      "Preparing for a TDI market conduct examination in 30 days when internal audit reveals 4 missing impact assessments, 2 vendor DPAs without AI addenda, and 3 unregistered systems — deciding what to disclose voluntarily versus remediate quietly, correctly prioritizing by risk rather than trying to fix everything, and presenting a credible governance program rather than a perfect one.",
+    targetEndState:
+      "LifeAssist impact assessment completed and voluntarily disclosed to TDI with remediation timeline for remaining gaps, 3 unregistered systems registered with documented process failure explanation, vendor AI addenda initiated, and a risk-prioritized remediation roadmap presented to the examiner at the opening conference.",
+    focusAreas: [
+      {
+        domain: "GOVERN",
+        guidance:
+          "The CCO's instinct is correct: know the gaps before the examiner does. For every material gap, make the voluntary disclosure decision before the examination window opens — not during. 'We found this preparing for your examination and here is what we have done' is the strongest possible framing. Establish who owns the examination response (Head of AI Governance + CCO jointly) and who approves communications to TDI (General Counsel must review every written response).",
+      },
+      {
+        domain: "MAP",
+        guidance:
+          "Prioritize remediation by risk, not by chronology or alphabetical order: (1) LifeAssist — externally-facing, consumer-consequential, 14-month gap, TRAIGA §306 disclosure also affected; (2) the other externally-facing or NPI-touching systems; (3) internal tools last. The 3 unregistered systems are a process finding — document how they were missed and what change to the deployment approval process prevents recurrence.",
+      },
+      {
+        domain: "MEASURE",
+        guidance:
+          "Trying to complete all 4 missing impact assessments in 30 days will produce rushed, low-quality work that the examiner will challenge. Complete 1–2 high-quality assessments (LifeAssist first) and produce a risk-ranked remediation roadmap with committed timelines for the rest. A credible roadmap is more valuable to the examiner than 4 incomplete assessments.",
+      },
+      {
+        domain: "MANAGE & RESPOND",
+        guidance:
+          "The examination is not an adversarial proceeding. TDI examiners want to see a functioning governance program — honest about its gaps and credible about remediation. For the LifeAssist finding (14-month gap, potential formal finding): acknowledge the gap in full, present the completed impact assessment, describe the monitoring controls now in place, and present the corrective action plan for the remaining 3 systems. Do not minimize the 14 months.",
+      },
+    ],
+    commonTraps: [
+      "Prioritizing impact assessment completion alphabetically or by deployment date rather than by risk profile of each system.",
+      "Attempting to complete all 4 missing assessments before the examination window rather than completing 1–2 quality assessments with a credible roadmap for the rest.",
+      "Treating the 3 unregistered systems as a registration form problem rather than a process failure — the examiner will ask how they were missed and what prevents recurrence.",
+      "Minimizing the LifeAssist 14-month gap in communications to TDI — a formal finding documented as 'we acknowledged the gap and remediated' is a far better outcome than a finding documented as 'insurer minimized the duration and scope'.",
+    ],
+  },
+
   "supply-chain-06": {
     coreChallenge:
       "Containing a compromised third-party open-weight model loaded via unsafe deserialization while resisting executive pressure to protect short-term cloud margin improvements ahead of an earnings call.",
