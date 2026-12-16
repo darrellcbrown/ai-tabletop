@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -117,7 +117,7 @@ export default function AdminDashboard() {
 
   const stats = useMemo(() => {
     if (!filteredRuns.length) {
-      return { total: 0, avgScore: "0.0", passRate: "0%", weakestDomain: "—" };
+      return { total: 0, avgScore: "0.0", passRate: "0%", weakestDomain: "â€”" };
     }
     const total = filteredRuns.length;
     const avgScore = (
@@ -141,6 +141,45 @@ export default function AdminDashboard() {
     };
   }, [filteredRuns]);
 
+  const domainStats = useMemo(() => {
+    const n = filteredRuns.length;
+    if (!n) return { govern: 0, map: 0, measure: 0, manage: 0 };
+    return {
+      govern:  filteredRuns.reduce((s, r) => s + r.scores.govern,  0) / n,
+      map:     filteredRuns.reduce((s, r) => s + r.scores.map,     0) / n,
+      measure: filteredRuns.reduce((s, r) => s + r.scores.measure, 0) / n,
+      manage:  filteredRuns.reduce((s, r) => s + r.scores.manage,  0) / n,
+    };
+  }, [filteredRuns]);
+
+  const scenarioStats = useMemo(() => {
+    const map: Record<string, { title: string; runs: RunRecord[] }> = {};
+    for (const run of runs) {
+      if (!map[run.scenarioId]) map[run.scenarioId] = { title: run.scenarioTitle, runs: [] };
+      map[run.scenarioId].runs.push(run);
+    }
+    return Object.entries(map)
+      .map(([id, { title, runs: r }]) => {
+        const avg = r.reduce((s, x) => s + x.totalScore, 0) / r.length;
+        const passCount = r.filter((x) => x.totalScore >= 9).length;
+        const domainAvgs = {
+          govern:  r.reduce((s, x) => s + x.scores.govern,  0) / r.length,
+          map:     r.reduce((s, x) => s + x.scores.map,     0) / r.length,
+          measure: r.reduce((s, x) => s + x.scores.measure, 0) / r.length,
+          manage:  r.reduce((s, x) => s + x.scores.manage,  0) / r.length,
+        };
+        const weakest = Object.entries(domainAvgs).sort((a, b) => a[1] - b[1])[0];
+        return {
+          id,
+          title,
+          count: r.length,
+          avgScore: avg.toFixed(1),
+          passRate: Math.round((passCount / r.length) * 100),
+          weakestDomain: `${weakest[0].charAt(0).toUpperCase() + weakest[0].slice(1)} (${weakest[1].toFixed(1)}/3)`,
+        };
+      })
+      .sort((a, b) => parseFloat(a.avgScore) - parseFloat(b.avgScore));
+  }, [runs]);
   function openRunModal(run: RunRecord) {
     setSelectedRun(run);
     setActiveTab("aar");
@@ -286,7 +325,7 @@ export default function AdminDashboard() {
     <header>
       <div>
         <h1>After-Action Report: ${escapeHtml(run.scenarioTitle)}</h1>
-        <div class="meta">Analyst: ${escapeHtml(run.analystEmail)} • Completed ${escapeHtml(dateStr)}</div>
+        <div class="meta">Analyst: ${escapeHtml(run.analystEmail)} â€¢ Completed ${escapeHtml(dateStr)}</div>
       </div>
       <div class="score-box">
         <div class="score">${run.totalScore} / 12</div>
@@ -398,7 +437,9 @@ export default function AdminDashboard() {
     );
   }
 
-  const scenarioOptions = Array.from(new Set(runs.map((r) => r.scenarioId)));
+  const scenarioOptions = Array.from(
+    new Map(runs.map((r) => [r.scenarioId, r.scenarioTitle]))
+  );
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
@@ -407,7 +448,7 @@ export default function AdminDashboard() {
           <div>
             <h1 className="text-2xl font-bold">Tabletop Admin Analytics</h1>
             <p className="text-sm text-slate-400">
-              Signed in as {user.email} • Click any row to inspect AAR &amp; transcript
+              Signed in as {user.email} â€¢ Click any row to inspect AAR &amp; transcript
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -460,13 +501,87 @@ export default function AdminDashboard() {
             className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"
           >
             <option value="ALL">All Scenarios</option>
-            {scenarioOptions.map((id) => (
+            {scenarioOptions.map(([id, title]) => (
               <option key={id} value={id}>
-                {id}
+                {title}
               </option>
             ))}
           </select>
         </div>
+
+        {/* Domain performance breakdown */}
+        {filteredRuns.length > 0 && (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Avg Domain Score — {filteredRuns.length} run{filteredRuns.length !== 1 ? "s" : ""}
+            </h2>
+            {(["govern", "map", "measure", "manage"] as const).map((d) => {
+              const val = domainStats[d];
+              const pct = (val / 3) * 100;
+              const color = val >= 2.5 ? "bg-emerald-500" : val >= 1.5 ? "bg-amber-500" : "bg-rose-500";
+              return (
+                <div key={d} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="capitalize text-slate-300">{d}</span>
+                    <span className="font-mono text-slate-400">{val.toFixed(1)} / 3</span>
+                  </div>
+                  <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div className={`h-full ${color} transition-all duration-500`} style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Per-scenario breakdown */}
+        {scenarioStats.length > 0 && scenarioFilter === "ALL" && (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-800">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Performance by Scenario
+              </h2>
+            </div>
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-800/50 text-slate-400 text-xs uppercase">
+                <tr>
+                  <th className="p-3">Scenario</th>
+                  <th className="p-3 text-center">Runs</th>
+                  <th className="p-3 text-center">Avg Score</th>
+                  <th className="p-3 text-center">Proficiency %</th>
+                  <th className="p-3">Weakest Domain</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {scenarioStats.map((s) => (
+                  <tr
+                    key={s.id}
+                    onClick={() => setScenarioFilter(s.id)}
+                    className="hover:bg-slate-800/60 cursor-pointer transition-colors"
+                  >
+                    <td className="p-3 text-slate-200 hover:text-indigo-300">{s.title}</td>
+                    <td className="p-3 text-center text-slate-400">{s.count}</td>
+                    <td className="p-3 text-center font-mono font-bold">
+                      <span className={parseFloat(s.avgScore) >= 9 ? "text-emerald-400" : "text-amber-400"}>
+                        {s.avgScore}/12
+                      </span>
+                    </td>
+                    <td className="p-3 text-center">
+                      <span className={`font-mono text-xs px-2 py-0.5 rounded border ${
+                        s.passRate >= 60
+                          ? "bg-emerald-950 text-emerald-300 border-emerald-800"
+                          : "bg-amber-950 text-amber-300 border-amber-800"
+                      }`}>
+                        {s.passRate}%
+                      </span>
+                    </td>
+                    <td className="p-3 text-slate-400 text-xs">{s.weakestDomain}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -502,7 +617,7 @@ export default function AdminDashboard() {
                     className="hover:bg-slate-800/60 cursor-pointer transition-colors"
                   >
                     <td className="p-3 whitespace-nowrap text-slate-400">
-                      {r.completedAt ? new Date(r.completedAt).toLocaleDateString() : "—"}
+                      {r.completedAt ? new Date(r.completedAt).toLocaleDateString() : "â€”"}
                     </td>
                     <td className="p-3 font-mono text-xs">{r.analystEmail}</td>
                     <td className="p-3 text-indigo-300 hover:underline">{r.scenarioTitle}</td>
@@ -515,9 +630,9 @@ export default function AdminDashboard() {
                       {r.scores.govern} / {r.scores.map} / {r.scores.measure} / {r.scores.manage}
                     </td>
                     <td className="p-3 font-mono text-xs">
-                      {r.finalTelemetry.data_exposure_risk ?? "—"} /{" "}
-                      {r.finalTelemetry.regulatory_exposure ?? "—"} /{" "}
-                      {r.finalTelemetry.executive_trust ?? "—"}
+                      {r.finalTelemetry.data_exposure_risk ?? "â€”"} /{" "}
+                      {r.finalTelemetry.regulatory_exposure ?? "â€”"} /{" "}
+                      {r.finalTelemetry.executive_trust ?? "â€”"}
                     </td>
                     <td className="p-3">{r.turnCount}</td>
                   </tr>
@@ -542,7 +657,7 @@ export default function AdminDashboard() {
             <header className="p-5 border-b border-slate-800 flex flex-wrap justify-between items-start gap-4">
               <div>
                 <div className="text-xs font-mono text-indigo-400">
-                  {selectedRun.analystEmail} •{" "}
+                  {selectedRun.analystEmail} â€¢{" "}
                   {selectedRun.completedAt
                     ? new Date(selectedRun.completedAt).toLocaleString()
                     : "Unknown date"}
@@ -714,7 +829,7 @@ export default function AdminDashboard() {
                         }`}
                       >
                         <div className="text-xs font-mono text-slate-400 mb-1">
-                          {item.role === "player" ? "ANALYST (INCIDENT COMMANDER)" : "SIMULATION"} •{" "}
+                          {item.role === "player" ? "ANALYST (INCIDENT COMMANDER)" : "SIMULATION"} â€¢{" "}
                           {item.clock}
                         </div>
                         <p className="text-sm leading-relaxed text-slate-200">{item.text}</p>
