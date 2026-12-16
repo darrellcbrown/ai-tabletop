@@ -1,4 +1,4 @@
-export interface StakeholderMessage {
+﻿export interface StakeholderMessage {
   sender: string;
   message: string;
   urgency: "low" | "medium" | "high" | "critical";

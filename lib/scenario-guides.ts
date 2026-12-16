@@ -1,4 +1,4 @@
-export interface ScenarioGuide {
+﻿export interface ScenarioGuide {
   coreChallenge: string;
   targetEndState: string;
   focusAreas: {
