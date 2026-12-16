@@ -46,6 +46,8 @@ export default function TabletopEngine() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [myRuns, setMyRuns] = useState<MyRunRecord[]>([]);
   const [runsLoading, setRunsLoading] = useState(false);
+  const [difficultyFilter, setDifficultyFilter] = useState<ScenarioConfig["difficulty"] | "All">("All");
+  const [activeSessions, setActiveSessions] = useState<Record<string, { feed: FeedItem[]; state: TurnState; gmNotes: string[] }>>({});
 
   useEffect(() => {
     return onAuthStateChanged(auth, (currentUser) => {
@@ -103,6 +105,18 @@ export default function TabletopEngine() {
     }
   }, [user, fetchMyRuns]);
 
+  // Load any in-progress sessions from Firestore
+  useEffect(() => {
+    if (!user) { setActiveSessions({}); return; }
+    let cancelled = false;
+    user.getIdToken().then((token) =>
+      fetch("/api/session", { headers: { Authorization: `Bearer ${token}` } })
+    ).then((res) => res.json()).then((data) => {
+      if (!cancelled) setActiveSessions(data.sessions || {});
+    }).catch(() => { if (!cancelled) setActiveSessions({}); });
+    return () => { cancelled = true; };
+  }, [user]);
+
   const bestScoreByScenario = useMemo(() => {
     const map: Record<string, number> = {};
     for (const run of myRuns) {
@@ -129,6 +143,44 @@ export default function TabletopEngine() {
     setAction("");
     setGmNotes([scenario.initial_state.hidden_gm_notes]);
     setAarReport(null);
+    // Clear any saved session for this scenario so the next turn saves a fresh one
+    setActiveSessions((prev) => { const next = { ...prev }; delete next[scenario.scenario_id]; return next; });
+  }
+
+  function resumeScenario(scenario: ScenarioConfig, saved: { feed: FeedItem[]; state: TurnState; gmNotes: string[] }) {
+    setGuideScenario(null);
+    setHistoryAar(null);
+    setActiveScenario(scenario);
+    setState(saved.state);
+    setFeed(saved.feed);
+    setGmNotes(saved.gmNotes);
+    setAction("");
+    setAarReport(null);
+  }
+
+  // Fire-and-forget: save in-progress session to Firestore after each turn
+  function saveSession(scenarioId: string, currentFeed: FeedItem[], currentState: TurnState, currentGmNotes: string[]) {
+    if (!user) return;
+    user.getIdToken().then((token) =>
+      fetch("/api/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ scenarioId, feed: currentFeed, state: currentState, gmNotes: currentGmNotes }),
+      })
+    ).catch((err) => console.error("saveSession failed:", err));
+  }
+
+  // Mark session complete (called on AAR generation) so it won't appear as resumable
+  function completeSession(scenarioId: string) {
+    if (!user) return;
+    user.getIdToken().then((token) =>
+      fetch("/api/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ scenarioId, isComplete: true }),
+      })
+    ).catch((err) => console.error("completeSession failed:", err));
+    setActiveSessions((prev) => { const next = { ...prev }; delete next[scenarioId]; return next; });
   }
 
   async function generateAar() {
@@ -158,6 +210,7 @@ export default function TabletopEngine() {
         return;
       }
       setAarReport(report);
+      completeSession(activeScenario.scenario_id);
       if (user) {
         fetchMyRuns(user);
       }
@@ -205,10 +258,9 @@ export default function TabletopEngine() {
       }
 
       const nextState: TurnState = data;
-      setState(nextState);
-      setGmNotes((prev) => [...prev, nextState.hidden_gm_notes]);
-      setFeed((prev) => [
-        ...prev,
+      const nextGmNotes = [...gmNotes, nextState.hidden_gm_notes];
+      const nextFeed: FeedItem[] = [
+        ...feed,
         { role: "player", clock: state.simulated_clock, text: playerText },
         {
           role: "gm",
@@ -216,7 +268,12 @@ export default function TabletopEngine() {
           text: nextState.gm_narrative,
           messages: nextState.stakeholder_messages,
         },
-      ]);
+      ];
+      setState(nextState);
+      setGmNotes(nextGmNotes);
+      setFeed(nextFeed);
+      // Auto-save progress (fire-and-forget — does not block the UI)
+      saveSession(activeScenario.scenario_id, nextFeed, nextState, nextGmNotes);
     } catch (err) {
       alert("Network error: could not reach /api/turn.");
       console.error(err);
@@ -360,6 +417,10 @@ export default function TabletopEngine() {
 
   // 1. SCENARIO PICKER SCREEN
   if (!activeScenario || !state) {
+    const filteredScenarios = difficultyFilter === "All"
+      ? SCENARIOS
+      : SCENARIOS.filter((s) => s.difficulty === difficultyFilter);
+
     return (
       <main className="min-h-screen bg-slate-950 text-slate-100 p-8">
         <div className="max-w-6xl mx-auto space-y-10">
@@ -389,8 +450,29 @@ export default function TabletopEngine() {
             </div>
           </header>
 
+          <div className="flex items-center gap-2 flex-wrap">
+            {(["All", "Foundational", "Intermediate", "Advanced"] as const).map((level) => (
+              <button
+                key={level}
+                onClick={() => setDifficultyFilter(level)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition border ${
+                  difficultyFilter === level
+                    ? "bg-indigo-600 border-indigo-500 text-white"
+                    : "bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-500"
+                }`}
+              >
+                {level}
+                {level !== "All" && (
+                  <span className="ml-1.5 font-mono opacity-60">
+                    {SCENARIOS.filter((s) => s.difficulty === level).length}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {SCENARIOS.map((scenario) => {
+            {filteredScenarios.map((scenario) => {
               const bestScore = bestScoreByScenario[scenario.scenario_id];
               return (
                 <div
@@ -440,12 +522,29 @@ export default function TabletopEngine() {
                       >
                         Pre-Brief Guide
                       </button>
-                      <button
-                        onClick={() => startScenario(scenario)}
-                        className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
-                      >
-                        Start Scenario
-                      </button>
+                      {activeSessions[scenario.scenario_id] ? (
+                        <div className="flex-1 flex flex-col gap-1">
+                          <button
+                            onClick={() => resumeScenario(scenario, activeSessions[scenario.scenario_id])}
+                            className="w-full py-2 px-3 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition"
+                          >
+                            ↩ Resume
+                          </button>
+                          <button
+                            onClick={() => startScenario(scenario)}
+                            className="w-full py-1 px-3 rounded text-[10px] text-slate-500 hover:text-slate-300 transition"
+                          >
+                            start fresh
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => startScenario(scenario)}
+                          className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+                        >
+                          Start Scenario
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
