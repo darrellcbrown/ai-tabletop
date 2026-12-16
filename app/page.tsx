@@ -47,6 +47,7 @@ export default function TabletopEngine() {
   const [myRuns, setMyRuns] = useState<MyRunRecord[]>([]);
   const [runsLoading, setRunsLoading] = useState(false);
   const [difficultyFilter, setDifficultyFilter] = useState<ScenarioConfig["difficulty"] | "All">("All");
+  const [frameworkFilter, setFrameworkFilter] = useState("All");
   const [activeSessions, setActiveSessions] = useState<Record<string, { feed: FeedItem[]; state: TurnState; gmNotes: string[] }>>({});
 
   useEffect(() => {
@@ -417,9 +418,35 @@ export default function TabletopEngine() {
 
   // 1. SCENARIO PICKER SCREEN
   if (!activeScenario || !state) {
-    const filteredScenarios = difficultyFilter === "All"
-      ? SCENARIOS
-      : SCENARIOS.filter((s) => s.difficulty === difficultyFilter);
+    // Map framework_mapping strings to canonical family labels for filtering
+    function getFrameworkFamilies(mappings: string[]): string[] {
+      const families = new Set<string>();
+      for (const m of mappings) {
+        if (m.includes("TRAIGA"))          families.add("Texas TRAIGA");
+        else if (m.includes("NAIC"))       families.add("NAIC MDL-668");
+        else if (m.includes("Colorado SB")) families.add("Colorado SB 24-205");
+        else if (m.includes("Texas Ins"))  families.add("Texas Insurance Code");
+        else if (m.includes("NIST AI 600")) families.add("NIST AI 600-1");
+        else if (m.includes("NIST AI RMF")) families.add("NIST AI RMF");
+        else if (m.includes("NIST CSF"))   families.add("NIST CSF");
+      }
+      return Array.from(families);
+    }
+
+    // Per-family count across ALL scenarios (not filtered) for the chip labels
+    const frameworkCounts: Record<string, number> = {};
+    for (const s of SCENARIOS) {
+      for (const f of getFrameworkFamilies(s.framework_mapping)) {
+        frameworkCounts[f] = (frameworkCounts[f] ?? 0) + 1;
+      }
+    }
+    const frameworkOptions = Object.keys(frameworkCounts).sort();
+
+    const filteredScenarios = SCENARIOS.filter((s) => {
+      const matchesDifficulty = difficultyFilter === "All" || s.difficulty === difficultyFilter;
+      const matchesFramework  = frameworkFilter  === "All" || getFrameworkFamilies(s.framework_mapping).includes(frameworkFilter);
+      return matchesDifficulty && matchesFramework;
+    });
 
     return (
       <main className="min-h-screen bg-slate-950 text-slate-100 p-8">
@@ -466,6 +493,26 @@ export default function TabletopEngine() {
                   <span className="ml-1.5 font-mono opacity-60">
                     {SCENARIOS.filter((s) => s.difficulty === level).length}
                   </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs text-slate-500 font-mono">Framework:</span>
+            {["All", ...frameworkOptions].map((tag) => (
+              <button
+                key={tag}
+                onClick={() => setFrameworkFilter(tag)}
+                className={`px-3 py-1 rounded-md text-[11px] font-semibold transition border ${
+                  frameworkFilter === tag
+                    ? "bg-indigo-900/80 border-indigo-500 text-indigo-200"
+                    : "bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300 hover:border-slate-600"
+                }`}
+              >
+                {tag}
+                {tag !== "All" && frameworkCounts[tag] && (
+                  <span className="ml-1 opacity-50">{frameworkCounts[tag]}</span>
                 )}
               </button>
             ))}

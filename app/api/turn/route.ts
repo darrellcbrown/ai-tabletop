@@ -1,12 +1,21 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
-import { verifyAuthorizedUser } from "@/lib/auth-server";
+import { verifyAuthorizedUser, getVerifiedUser } from "@/lib/auth-server";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
-    const isAuthorized = await verifyAuthorizedUser(req);
-    if (!isAuthorized) {
+    const user = await getVerifiedUser(req);
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { allowed, remaining, limit } = await checkRateLimit(user.email, "turns");
+    if (!allowed) {
+      return NextResponse.json(
+        { error: `Daily turn limit reached (${limit}/day). Try again tomorrow.` },
+        { status: 429, headers: { "X-RateLimit-Limit": String(limit), "X-RateLimit-Remaining": "0" } }
+      );
     }
 
     if (!process.env.OPENAI_API_KEY) {
@@ -15,6 +24,9 @@ export async function POST(req: Request) {
         { status: 500 }
       );
     }
+
+    // Unused variable suppression — remaining is available for future headers
+    void remaining;
 
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
     const { scenario, currentState, history, playerAction } = await req.json();

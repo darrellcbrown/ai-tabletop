@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore, getVerifiedUser } from "@/lib/auth-server";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 interface DomainScoreRow {
   domain: string;
@@ -15,6 +16,14 @@ export async function POST(req: Request) {
     const user = await getVerifiedUser(req);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { allowed, limit } = await checkRateLimit(user.email, "aars");
+    if (!allowed) {
+      return NextResponse.json(
+        { error: `Daily AAR limit reached (${limit}/day). Try again tomorrow.` },
+        { status: 429 }
+      );
     }
 
     if (!process.env.OPENAI_API_KEY) {
