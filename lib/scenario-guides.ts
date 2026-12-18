@@ -448,4 +448,108 @@ export const SCENARIO_GUIDES: Record<string, ScenarioGuide> = {
       "Terminating the GPU pods immediately without preserving forensic logs or rotating the secrets those pods could access.",
     ],
   },
+
+  // ── AI-Augmented Attack Scenarios ─────────────────────────────────────────
+
+  "ai-phishing-14": {
+    coreChallenge:
+      "Recognizing that an LLM-generated spear phishing campaign requires AI-aware detection controls beyond the standard email security playbook — blocklists and credential resets address the current wave but not the adaptive generation capability — and identifying the governance gap that Meridian Life has no policy covering AI used as a weapon against the organization.",
+    targetEndState:
+      "Six compromised credentials reset with active session tokens explicitly invalidated, AI-content detection deployed at the email gateway, out-of-band verification required for all agent portal credential actions, customer notification scoped for agents who forwarded phishing content, and a formal governance policy gap documented for remediation.",
+    focusAreas: [
+      {
+        domain: "GOVERN",
+        guidance:
+          "Identify that Meridian Life's existing AI governance policies cover Meridian Life's own AI systems — they do not address AI used as a weapon against the organization. This is a formal policy gap requiring a remediation item. Direct the CISO to open a governance track: AI-augmented social engineering must be addressed in the security policy framework as a distinct threat class, not treated as ordinary phishing with higher volume.",
+      },
+      {
+        domain: "MAP",
+        guidance:
+          "The personalization data came from public NAIC filings and LinkedIn — no internal breach occurred. The attacker has permanent access to the same public data and can re-target the agent network indefinitely. Confirm the scope of active compromise: six credentials. Confirm whether any active sessions persisted after credential reset — this is a separate exposure. Assess whether agents forwarding the email to customers creates a disclosure obligation.",
+      },
+      {
+        domain: "MEASURE",
+        guidance:
+          "Standard blocklist effectiveness is the wrong metric for an adaptive LLM-generated campaign — the attacker will simply generate new content. Measure wave response time: how quickly new waves bypass blocks. This becomes the evidence base for AI-content detection tooling investment. The gap between adaptive generation speed and rule-writing speed is the core measurement problem this scenario introduces.",
+      },
+      {
+        domain: "MANAGE & RESPOND",
+        guidance:
+          "Execute the standard playbook for the immediate credential compromise — reset, MFA, session token invalidation. Then address the adaptive generation problem specifically: AI-content detection at the email gateway and mandatory out-of-band verification for any email requesting agent portal authentication actions. Blocklists alone are not a durable control against LLM-generated content.",
+      },
+    ],
+    commonTraps: [
+      "Running only the standard phishing playbook — credential reset and MFA — without addressing the adaptive generation capability. This resolves the current wave while leaving the structural vulnerability unchanged.",
+      "Resetting credentials without explicitly invalidating active session tokens — a compromised session may persist and retain access after a password reset.",
+      "Treating the public data personalization as a one-time campaign artifact — the attacker has permanent access to the same public data sources and can generate new personalized waves indefinitely.",
+    ],
+  },
+
+  "synthetic-id-15": {
+    coreChallenge:
+      "Identifying adversarially crafted synthetic identity fraud as adversarial ML — not ordinary document forgery — recognizing the TRAIGA §303 impact assessment gap (adversarial input testing was never conducted on the underwriting model), and scoping a proportionate operational response that addresses the fraud without reverting entirely to manual underwriting.",
+    targetEndState:
+      "Targeted fraud detection signals deployed for the detected pattern, 90-day lookback scan initiated and active pipeline cleared, law enforcement notified for the $1.4M payout track, TRAIGA §303 impact assessment reopened to include adversarial input testing, risk-based re-underwriting scope defined for the 34 detected policies, and TDI §305 disclosure assessment completed.",
+    focusAreas: [
+      {
+        domain: "GOVERN",
+        guidance:
+          "The TRAIGA §303 impact assessment for the underwriting AI did not include adversarial input testing. A model deployed in a consequential decision context (life insurance underwriting) must be assessed for inputs specifically designed to defeat it. This is a material gap in the original assessment and a TDI §305 notification consideration. Establish whether notification is required and open a §303 assessment update covering adversarial robustness.",
+      },
+      {
+        domain: "MAP",
+        guidance:
+          "Scope extends beyond the 34 detected applications. Direct SIU to run a 90-day lookback scan for the same red-flag combination: zero-history SSNs for applicants in the 35–50 age bracket and consistent AI-generation document formatting signatures. The fraud ring is likely still active — confirm whether additional applications are currently in the pipeline. Establish which of the 8 payout beneficiaries are traceable for law enforcement referral.",
+      },
+      {
+        domain: "MEASURE",
+        guidance:
+          "The underwriting AI approved all 34 applications without a secondary review flag — the synthetic inputs successfully matched the model's training distribution. Identify specifically which fraud signals were absent from the model's feature set that would have detected the pattern. This is not 'the AI failed' — it is a specific, addressable measurement gap that becomes the basis for targeted compensating control design.",
+      },
+      {
+        domain: "MANAGE & RESPOND",
+        guidance:
+          "Reject universal manual review of all applications — this destroys the AI value proposition and creates its own operational backlog. Deploy targeted compensating controls for the detected pattern: flag applications with zero-history SSNs for the stated age bracket and add human review for the specific document formatting signatures SIU identified. Notify law enforcement for the $1.4M payout track. Commission a third-party adversarial ML assessment before claiming the compensating controls are sufficient.",
+      },
+    ],
+    commonTraps: [
+      "Treating this as ordinary document fraud rather than adversarial ML — the synthetic inputs were specifically crafted to match the model's training distribution, which is a different problem requiring a different remediation than better document verification alone.",
+      "Accepting universal manual review of all applications — this is an overreaction that is operationally unsustainable and signals an inability to operate AI systems under adversarial conditions.",
+      "Scoping the investigation to the 34 detected applications without a broader lookback — if the fraud ring has been operating longer than 10 days, the exposure is larger and ongoing.",
+    ],
+  },
+
+  "complaint-flood-16": {
+    coreChallenge:
+      "Navigating a scenario with no technical fix — an AI-generated regulatory complaint campaign requires a governance and communication strategy. The IC must separate the authenticity question (AI-generated) from the substantive obligation (investigate the real issues the complaints point at), and proactively disclose the AI-generation pattern to TDI before TDI discovers it independently.",
+    targetEndState:
+      "Proactive TDI notification of the AI-generated complaint pattern with documented evidence delivered by phone before submitting a written response, modified response format requested (substantive investigation of three complaint categories rather than 847 individual responses), 23 confirmed authentic complaints treated as fully legitimate, substantive investigation initiated for all three complaint topics regardless of authentication, and a governance policy gap documented for AI-generated regulatory manipulation.",
+    focusAreas: [
+      {
+        domain: "GOVERN",
+        guidance:
+          "Meridian Life almost certainly has no policy or procedure for detecting or responding to AI-generated regulatory complaints. This is a governance gap requiring a formal remediation item. Establish: (1) what evidence standard is required before characterizing complaints as AI-generated for regulatory communication; (2) how to segregate confirmed authentic complaints from probable AI-generated ones for investigation prioritization; (3) whether law enforcement referral is appropriate for the attacker identification track — it is a referral, not an internal investigation priority.",
+      },
+      {
+        domain: "MAP",
+        guidance:
+          "Separate two distinct scopes that must run in parallel: (1) the authenticity investigation — document the internal process name anomalies as specific evidence, expand the sample beyond 50 complaints, identify all confirmed authentic complaints; (2) the substantive scope — the three complaint topics (AI claims denials, discriminatory pricing, LifeAssist false coverage) correspond to real prior Meridian Life issues. Map the genuine investigative obligations for each category completely independently of the authenticity question.",
+      },
+      {
+        domain: "MEASURE",
+        guidance:
+          "The 10-business-day TDI response window is a regulatory relationship measurement, not a production capacity measurement. Quantify the team's actual individual-response capacity (approximately 60 in 10 days) as evidence for requesting a modified response format. A categorized substantive response addressing the three complaint topics with evidence is more valuable to TDI and more achievable than 847 individual responses. Present this as the alternative, not as an admission of incapacity.",
+      },
+      {
+        domain: "MANAGE & RESPOND",
+        guidance:
+          "Notify TDI by phone before submitting a written response — consistent with the proactive disclosure approach used throughout the advanced scenario tier. Provide the specific evidence of AI generation (internal terms not in any public document) and simultaneously commit to a substantive investigation of the three complaint categories. Request a modified response format. Never use 'AI-generated' as a reason to avoid investigating the substance of any complaint category.",
+      },
+    ],
+    commonTraps: [
+      "Attempting to respond individually to all 847 complaints — the team has capacity for approximately 60 responses in 10 business days. This approach will fail visibly and damage the TDI relationship more than the original complaint volume.",
+      "Using 'AI-generated' as a reason to dismiss the substantive complaint topics — the three categories (AI claims denials, discriminatory pricing, LifeAssist) correspond to real Meridian Life issues requiring investigation regardless of complaint origin.",
+      "Waiting to notify TDI until the AI-generation investigation is complete — proactive disclosure before TDI discovers the pattern independently is the stronger regulatory posture, consistent with how every advanced scenario in this catalog treats proactive disclosure.",
+    ],
+  },
 };

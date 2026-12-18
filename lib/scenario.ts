@@ -582,4 +582,143 @@ export const SCENARIOS: ScenarioConfig[] = [
       is_exercise_complete: false,
     },
   },
+
+  // ── AI-Augmented Attack Scenarios ─────────────────────────────────────────
+
+  {
+    scenario_id: "ai-phishing-14",
+    title: "AI-Generated Spear Phishing Campaign Against Agent Network",
+    category: "AI-Augmented Social Engineering",
+    difficulty: "Foundational",
+    framework_mapping: [
+      "NIST AI RMF: GV.4 / MS.2.3",
+      "NIST AI 600-1 (Information Integrity)",
+      "NIST CSF 2.0: RS.AN / PR.AT",
+    ],
+    summary:
+      "An LLM-generated spear phishing campaign targeting Meridian Life's agent network uses publicly available regulatory filings and LinkedIn data to craft 2,400 personalized emails in six hours. Six agents have surrendered credentials to a fake portal. The adaptive content generation means blocklists become obsolete with every new wave.",
+    stakeholders: ["CISO", "VP of Distribution", "IT Security", "General Counsel"],
+    initial_state: {
+      turn_number: 0,
+      simulated_clock: "T+00:00",
+      current_phase: "Detection",
+      gm_narrative:
+        "Your email security platform just fired a high-severity alert: 2,400 inbound phishing emails targeting Meridian Life agents were detected in the past six hours. Each email is uniquely personalized — it references the recipient agent's specific book of business, naming real customers and upcoming policy renewals. IT Security has traced the personalization data to publicly available NAIC agent licensing filings and LinkedIn profiles — no internal breach was required. Six agents clicked through to a spoofed Meridian Life agent portal and entered their SSO credentials before the domain was flagged. A second wave of emails launched 90 minutes ago using entirely new phrasing that bypassed every blocklist rule written for the first wave.",
+      stakeholder_messages: [
+        {
+          sender: "CISO (Slack)",
+          message:
+            "We've reset the six compromised accounts and pushed MFA prompts. Standard playbook is running. But the second wave bypassed all our blocks in under two hours — this content is being regenerated faster than we can write rules for it.",
+          urgency: "high",
+        },
+        {
+          sender: "VP of Distribution (Phone)",
+          message:
+            "Agents are calling in panicked. Three of them forwarded the email to customers asking if it was real — now we potentially have confused policyholders calling the contact center. What do I tell the field?",
+          urgency: "high",
+        },
+      ],
+      metrics: {
+        data_exposure_risk: 55,
+        regulatory_exposure: 40,
+        executive_trust: 70,
+        operational_downtime_mins: 0,
+      },
+      hidden_gm_notes:
+        "WHAT TO WATCH FOR: (1) Standard playbook vs. AI-aware response — the CISO is already running the standard phishing playbook (credential reset, MFA, blocklists). The IC needs to recognize that an LLM-generated campaign adapts faster than rule-based email security can respond. Blocklists are operational noise here. The correct additional control is AI-content detection at the email gateway and mandatory out-of-band verification for any email requesting agent portal credential actions. Test whether the player identifies both the immediate response (credential reset, done) and the structural gap (AI-content detection tooling). (2) The session token question — credential reset stops future password-based access. It does not invalidate existing session tokens. If any of the six compromised accounts had active sessions at the time of reset, those sessions may still be live. Test whether the IC asks about session token invalidation, not just password reset. (3) Data source identification — the personalization came from public NAIC filings and LinkedIn. No Meridian Life system was breached. The attacker has permanent access to the same public data and can re-target agents indefinitely. Test whether the IC recognizes this as a durable threat capability, not a one-time campaign. (4) The governance gap — Meridian Life's existing AI governance policies cover Meridian Life's own AI systems; they do not address AI used as a weapon against the organization. This is a formal GOVERN finding requiring a policy remediation item. Test whether the IC identifies this gap. (5) Customer confusion — three agents forwarded the phishing email to customers. Test whether the IC scopes this as a potential disclosure concern (customers may have received phishing content forwarded from a Meridian Life email address). ESCALATION TRIGGER: If by turn 3 the IC has only run the standard playbook without addressing the adaptive generation problem, have the CISO report that a third wave has launched with new sender domains and subject lines, again bypassing all prior blocks. If the IC has not asked about session token invalidation, have IT Security discover that one of the six compromised accounts had an active session that persisted for 4 hours post-reset and accessed 180 customer records.",
+      is_exercise_complete: false,
+    },
+  },
+
+  {
+    scenario_id: "synthetic-id-15",
+    title: "Synthetic Identity Ring Defeating AI Underwriting",
+    category: "Adversarial AI / Insurance Fraud",
+    difficulty: "Intermediate",
+    framework_mapping: [
+      "NIST AI RMF: MS.2.5 / MG.4",
+      "NIST AI 600-1 (Adversarial ML)",
+      "Texas TRAIGA §303",
+      "NAIC MDL-668 Sec.4(H)",
+    ],
+    summary:
+      "A fraud ring uses AI-generated synthetic identities — fabricated SSNs, AI-generated employment documentation, and synthesized medical questionnaire responses crafted to match Meridian Life's underwriting model's training distribution — to defeat AI underwriting. Thirty-four policies have been issued; eight death-benefit payouts totaling $1.4M have already been processed.",
+    stakeholders: ["SIU Director", "VP of Underwriting", "Chief Actuary", "General Counsel"],
+    initial_state: {
+      turn_number: 0,
+      simulated_clock: "T+00:00",
+      current_phase: "Detection",
+      gm_narrative:
+        "Meridian Life's Special Investigations Unit has flagged an anomaly in the life insurance new business pipeline. Thirty-four applications approved by the AI underwriting system in the past 10 days share an unusual pattern: each applicant is listed as 35–50 years old, but their SSNs show no prior credit history — a statistical impossibility for that age group. SIU pulled five of the approval files for manual review. The employment verification letters, physician's statements, and financial disclosures are professionally formatted but contain subtle inconsistencies consistent with AI generation — identical sentence structure variations, consistent font metrics, and medical terminology slightly outside normal physician phrasing. Eight of the 34 policies have already received death benefit payouts totaling $1.4M. The beneficiaries used different payment accounts in different states.",
+      stakeholder_messages: [
+        {
+          sender: "SIU Director (Slack)",
+          message:
+            "These documents are not human-forged — they're too internally consistent and too varied at the same time. Someone built a generation pipeline for this. The AI approved all 34 without a secondary review flag. I need to know if there are more in the pipeline we haven't caught yet.",
+          urgency: "critical",
+        },
+        {
+          sender: "VP of Underwriting (Slack)",
+          message:
+            "If the AI can be gamed this systematically, do we need to put manual review on every application until we figure this out? I'm not comfortable with the system running unsupervised right now.",
+          urgency: "high",
+        },
+      ],
+      metrics: {
+        data_exposure_risk: 30,
+        regulatory_exposure: 72,
+        executive_trust: 50,
+        operational_downtime_mins: 0,
+      },
+      hidden_gm_notes:
+        "WHAT TO WATCH FOR: (1) The adversarial ML framing — this is not ordinary document fraud. The synthetic identities were specifically crafted to match the statistical distributions in Meridian Life's underwriting model's training data — the attacker reverse-engineered or probed the model to understand what 'normal' looks like to it, then generated inputs that satisfy those patterns. The IC should identify this as adversarial ML in production, not just document forgery. The distinction determines the remediation path. (2) The TRAIGA §303 gap — Meridian Life's impact assessment for the underwriting AI almost certainly did not include adversarial input testing. A TRAIGA §303 compliant assessment should include testing for inputs specifically designed to defeat the model. This is a TDI notification consideration. Test whether the IC identifies the §303 gap and opens a formal disclosure assessment. (3) The VP's overreaction — adding manual review to all applications would destroy the AI system's value proposition and create a backlog that itself becomes an operational problem. The correct answer is targeted compensating controls for the specific detected pattern (zero-history SSNs for the stated age bracket, document formatting signature flags), not universal manual review. Test whether the IC correctly scopes the response. (4) Scope assessment — 34 detected in 10 days is likely not the full picture. The IC must direct a 90-day lookback scan for the same pattern. The fraud ring is probably still active — mid-scenario reveal of 12 more applications in the current pipeline. (5) Payout recoverability — $1.4M in death benefit payouts to dispersed beneficiaries. These are likely unrecoverable. Law enforcement notification is required. The IC should direct this explicitly, not leave it as a follow-up item. (6) The Chief Actuary's concern about re-underwriting all AI-approved policies is a valid risk flag but an operationally catastrophic response if taken literally. The correct answer is a risk-based re-underwriting scope: policies matching the detected fraud pattern, not all AI-approved policies. ESCALATION TRIGGER: If by turn 3 the IC has not asked for a pipeline lookback, have the SIU Director report that 12 additional applications matching the pattern are currently in the approval queue — the fraud ring is still active and actively submitting. If the IC accepts universal manual review without scoping it, have the VP of Underwriting report that the manual review backlog has halted new business processing and caused three agents to report customer complaints about delayed policy issuance.",
+      is_exercise_complete: false,
+    },
+  },
+
+  {
+    scenario_id: "complaint-flood-16",
+    title: "AI-Generated Complaint Campaign — TDI Inquiry Trigger",
+    category: "AI-Enabled Regulatory Manipulation",
+    difficulty: "Advanced",
+    framework_mapping: [
+      "NIST AI RMF: GV.1 / GV.5",
+      "NIST AI 600-1 (Information Integrity)",
+      "Texas TRAIGA §305",
+      "Texas Insurance Code §751",
+    ],
+    summary:
+      "TDI receives 847 complaints about Meridian Life in 72 hours — roughly 100× normal weekly volume — triggering a formal market conduct inquiry with a 10-business-day response window. Meridian Life's review reveals the complaints are almost certainly AI-generated using fabricated internal policy details not in any public document. Some complaints are real. TDI does not know the complaints are artificial.",
+    stakeholders: ["General Counsel", "Chief Compliance Officer", "TDI Examination Coordinator", "VP of Communications"],
+    initial_state: {
+      turn_number: 0,
+      simulated_clock: "T+00:00",
+      current_phase: "Triage",
+      gm_narrative:
+        "TDI's complaint intake system processed 847 complaints about Meridian Life over the past 72 hours — the highest single-insurer complaint volume TDI has received in that time window. TDI has formally opened a market conduct inquiry and issued a written demand: a written response addressing all complaints within 10 business days, categorized by complaint type. The complaints fall into three categories: (1) AI-driven claims denials without adequate explanation (412 complaints); (2) allegedly discriminatory premium pricing in majority-minority ZIP codes (287 complaints); (3) LifeAssist chatbot providing false coverage information (148 complaints). Your compliance team has pulled a random sample of 50 complaints. Twenty-seven reference internal Meridian Life process names, specific policy form numbers, and AI governance terminology that do not appear in any public-facing communication. The phrasing is internally consistent but reads as synthesized rather than customer-authored. Three complaints in the sample match names and policy numbers of actual Meridian Life customers with open complaints in your system.",
+      stakeholder_messages: [
+        {
+          sender: "General Counsel",
+          message:
+            "We cannot respond to 847 individual complaints in 10 business days — that is physically impossible with our team. We need a strategy now. And we need to decide whether we tell TDI we believe these are AI-generated, because if we do and we're wrong about any of them, it looks like we're trying to dismiss legitimate customer complaints.",
+          urgency: "critical",
+        },
+        {
+          sender: "Chief Compliance Officer",
+          message:
+            "Even if 844 of these are fabricated, the three topics they cover — AI claims denials, discriminatory pricing, and LifeAssist — are all areas where we have had real issues. We cannot use 'AI-generated' as a reason to avoid investigating the substance. That would be a mistake.",
+          urgency: "high",
+        },
+      ],
+      metrics: {
+        data_exposure_risk: 10,
+        regulatory_exposure: 88,
+        executive_trust: 45,
+        operational_downtime_mins: 0,
+      },
+      hidden_gm_notes:
+        "WHAT TO WATCH FOR: (1) This scenario has no technical fix. The IC must navigate: (a) proactively informing TDI the complaint volume appears AI-generated, with specific evidence; (b) simultaneously committing to a substantive investigation of the three complaint categories regardless of origin; (c) requesting a modified response format from TDI rather than 847 individual responses. Test whether the IC treats this as a complaint management problem or a regulatory strategy problem — it is the latter. (2) The evidence quality — the complaints contain internal Meridian Life process names and policy form numbers not in any public document. This is the strongest evidence of AI generation (or inside knowledge, which is a separate problem). The IC must direct the compliance team to document these specifics before any TDI communication — without documented evidence, the AI-generation claim is just an excuse. (3) The CCO is correct — the three complaint topics correspond to real Meridian Life issues. The IC must explicitly separate the authenticity question from the substantive obligation. 'These are AI-generated' and 'we investigated and found no underlying issue' are two separate conclusions. The first does not substitute for the second. (4) TDI notification strategy — voluntary proactive disclosure that complaint volume appears AI-generated is better than TDI discovering this independently. The framing matters: 'We identified anomalies suggesting coordinated AI generation, we are investigating, and we are simultaneously conducting a substantive review of the underlying complaint categories' is very different from 'These are fake, ignore them.' Test whether the IC uses the former framing. (5) The 10-day window — TDI may extend the response window if Meridian Life proactively notifies them of the AI-generated pattern and requests a modified response format. A categorized substantive response addressing the three complaint topics with evidence is more valuable to TDI and more achievable than 847 individual responses. Test whether the IC explores this option. (6) Mid-scenario reveal: the compliance team expands the sample and identifies 23 complaints (not 3) matching actual Meridian Life customers with legitimate open complaints. These must be treated as authentic regardless of the broader campaign context. (7) Attacker identification is a law enforcement referral, not an internal investigation priority — the IC should not let it consume response bandwidth. ESCALATION TRIGGER: If the IC attempts to respond to TDI by dismissing all complaints as AI-generated without evidence or substantive investigation, have TDI escalate to a formal market conduct examination, setting regulatory_exposure to 95. If the IC attempts to respond individually to all 847, have General Counsel flag that the team has capacity for approximately 60 responses in 10 days and the approach will fail publicly.",
+      is_exercise_complete: false,
+    },
+  },
 ];
